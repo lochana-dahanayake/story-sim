@@ -19,7 +19,11 @@
   --vellum-ink: #23201a;
   --accent: #c9a227;
 
-  --plate-max: min(78vh, 44rem);
+  /* The whole spread — header, status line, plate, footer with the page-turn
+     buttons — has to fit one screen, or every turn on a laptop needs a scroll
+     to reach "Next". ~18rem is that chrome; 18rem is the floor below which the
+     text band would bury the picture, and short screens scroll instead. */
+  --plate-max: max(18rem, min(44rem, calc(100dvh - 18rem)));
 }
 
 html {

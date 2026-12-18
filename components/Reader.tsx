@@ -317,7 +317,7 @@ export default function Reader({
         />
       )}
 
-      <main className="flex flex-1 items-center justify-center px-4 py-6 sm:px-6">
+      <main className="flex flex-1 items-center justify-center px-4 py-4 sm:px-6">
         {diagramChapter ? (
           <div className="h-full w-full max-w-6xl">
             <ChainDiagram
