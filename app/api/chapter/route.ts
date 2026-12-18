@@ -108,17 +108,48 @@ export async function POST(request: Request) {
   }
 
   if (input.draft) {
-    return buildPlates(input, config, input.draft, NO_USAGE, deadline);
+    return buildPlatesSafely(input, config, input.draft, NO_USAGE, deadline);
   }
 
-  const written = await writeStory(input, config, deadline);
+  let written: Awaited<ReturnType<typeof writeStory>>;
+  try {
+    written = await writeStory(input, config, deadline);
+  } catch (cause) {
+    console.error('[chapter] story step threw', cause);
+    return NextResponse.json(
+      { error: 'upstream', message: cause instanceof Error ? cause.message : 'The story step failed.' },
+      { status: 500 },
+    );
+  }
   if (!written.ok) return written.response;
 
   // Each call walks the model list from the top rather than staying on
   // whichever model wrote the story: a fallback can take minutes per call
   // (gemini-3.8-flash: 65s for one sentence), and the main model is often
   // free again by the time step 2 starts.
-  return buildPlates(input, config, { story: written.story, model: written.model }, written.usage, deadline);
+  return buildPlatesSafely(input, config, { story: written.story, model: written.model }, written.usage, deadline);
+}
+
+/**
+ * Step 2 with the story held safe. Anything that throws in here — repair,
+ * validation, a shape the schema let through — used to escape as a bare 500
+ * with the finished story inside it. Now it fails like any other step 2
+ * failure: with the draft, so "try again" redoes only the plates.
+ */
+async function buildPlatesSafely(...args: Parameters<typeof buildPlates>) {
+  try {
+    return await buildPlates(...args);
+  } catch (cause) {
+    console.error('[chapter] plates step threw', cause);
+    return NextResponse.json(
+      {
+        error: 'upstream',
+        message: cause instanceof Error ? cause.message : 'The picture plan failed.',
+        draft: args[2],
+      },
+      { status: 500 },
+    );
+  }
 }
 
 async function writeStory(
