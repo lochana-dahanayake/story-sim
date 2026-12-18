@@ -275,6 +275,26 @@ async function main() {
   check('a success resets the refusal streak', summary.refused === 2, `got ${summary.refused}`);
 }
 
+// ── 15. A one-off refusal is retried quietly ─────────────────────────────
+// Live: Workers AI refused "a boy of nine … grab a safe brass compass" as NSFW
+// (8007), and the same prompt drew on the next try.
+{
+  const attempts = new Map<string, number>();
+  const transport: Transport = async (prompt) => {
+    const n = (attempts.get(prompt) ?? 0) + 1;
+    attempts.set(prompt, n);
+    return /\b5$/.test(prompt) && n === 1
+      ? { kind: 'refused', message: 'Input prompt contains NSFW content.', code: 8007 }
+      : ready();
+  };
+  const { saved, options } = harness(transport, { concurrency: 1 });
+  const summary = await renderChapter(chapter, plates(), options);
+
+  check('a refusal that clears on retry draws the plate', summary.rendered === 12 && summary.refused === 0, `got ${summary.rendered}/${summary.refused}`);
+  check('it is asked exactly twice', attempts.get('prompt for plate 5') === 2);
+  check('no refusal is recorded for it', !saved.some((image) => image.status === 'refused'));
+}
+
 console.log(failures === 0 ? '\nAll render-pool paths pass.' : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
 }

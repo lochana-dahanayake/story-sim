@@ -54,6 +54,13 @@ export interface RenderOptions {
   maxRateLimitRetries?: number;
   /** Transient 5xx retries per plate. */
   maxErrorRetries?: number;
+  /**
+   * Refusal retries per plate. Workers AI's prompt filter is not deterministic:
+   * live, "Input prompt contains NSFW content" (8007) on a boy holding a compass
+   * drew fine on the next try. A refusal is rejected in about a second,
+   * before anything is generated, so one quiet retry is cheap.
+   */
+  maxRefusalRetries?: number;
   sleep?: (ms: number) => Promise<void>;
   saveImage?: (image: StoredImage) => Promise<void>;
   toBlob?: (base64: string) => Promise<Blob | null>;
@@ -72,6 +79,7 @@ export async function renderChapter(
     concurrency = DEFAULT_CONCURRENCY,
     maxRateLimitRetries = 2,
     maxErrorRetries = 1,
+    maxRefusalRetries = 1,
     sleep = realSleep,
     saveImage = putImage,
     toBlob = base64ToBlob,
@@ -105,6 +113,7 @@ export async function renderChapter(
 
       let rateLimitRetries = 0;
       let errorRetries = 0;
+      let refusalRetries = 0;
 
       while (!halt) {
         const outcome = await transport(image.promptUsed, image.seed);
@@ -142,6 +151,10 @@ export async function renderChapter(
 
         // A rejected prompt is terminal for this plate and harmless to the rest.
         if (outcome.kind === 'refused') {
+          if (refusalRetries < maxRefusalRetries) {
+            refusalRetries++;
+            continue;
+          }
           refused++;
           refusalStreak++;
           await saveImage({
