@@ -37,8 +37,12 @@ import type { StoredWorld } from './types';
  * which Gemini model wrote the story and which planned the
  * plates. A busy model hands over to a fallback, so judging a chapter's writing
  * means knowing whether the main model or the last resort wrote it.
+ *
+ * v8 adds `haltMessage` and `haltedAt`. A chapter that stopped drawing kept
+ * its reason on the record but not in the export, so a review of a half-drawn
+ * book could see which plates were missing and not why the run stopped.
  */
-export const EXPORT_VERSION = 7;
+export const EXPORT_VERSION = 8;
 
 export interface WorldExport {
   version: number;
@@ -53,6 +57,10 @@ export interface WorldExport {
     ruleType: string;
     transitionNote?: string;
     status: string;
+    /** Why drawing stopped, when it did. Omitted before v8. */
+    haltMessage?: string;
+    /** When a quota halt happened (epoch ms). Omitted before v8. */
+    haltedAt?: number;
     diagramHints: unknown;
     /** Legacy (v5): the thread the retired rule 20 checked page text against. */
     throughLine?: unknown;
@@ -103,6 +111,8 @@ export async function buildWorldExport(world: StoredWorld): Promise<WorldExport>
       ruleType: chapter.ruleType,
       transitionNote: chapter.transitionNote,
       status: chapter.status,
+      haltMessage: chapter.haltMessage,
+      haltedAt: chapter.haltedAt,
       diagramHints: chapter.diagramHints,
       throughLine: chapter.throughLine,
       hero: chapter.hero,
@@ -141,7 +151,9 @@ export function downloadJson(filename: string, payload: unknown): void {
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
-  URL.revokeObjectURL(url);
+  // Revoked on the next tick, not synchronously: Safari and Firefox can still
+  // be reading the URL when click() returns, and drop the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function exportFilename(title: string): string {
