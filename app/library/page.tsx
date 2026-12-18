@@ -50,7 +50,24 @@ export default function Home() {
     // A slow read for a book that has since been closed must not land.
     if (openWorldIdRef.current !== worldId) return;
     setChapters(loadedChapters);
-    setImages(new Map(all.flat().map((image) => [image.id, image])));
+    // Every read hands back fresh Blob objects. Drawing refreshes after each
+    // plate, so without this the page on screen got a new object URL — and
+    // re-decoded its picture — some two dozen times per chapter. An image whose
+    // record has not changed keeps the object already showing.
+    setImages((previous) =>
+      new Map(
+        all.flat().map((image) => {
+          const old = previous.get(image.id);
+          const same =
+            old !== undefined &&
+            old.status === image.status &&
+            old.neuronCost === image.neuronCost &&
+            old.promptUsed === image.promptUsed &&
+            (old.blob?.size ?? -1) === (image.blob?.size ?? -1);
+          return [image.id, same ? old : image];
+        }),
+      ),
+    );
     setLoadedWorldId(worldId);
   }, []);
 
