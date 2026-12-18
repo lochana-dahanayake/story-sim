@@ -80,13 +80,57 @@ export default function Home() {
 
   useEffect(() => {
     openWorldIdRef.current = openWorldId;
-     
     if (openWorldId) {
       refreshOpenWorld(openWorldId).catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : 'Could not open this book.');
       });
     }
   }, [openWorldId, refreshOpenWorld]);
+
+  /**
+   * An open book is a history entry, `/library?book=<id>`. As view state alone,
+   * the browser's Back button inside a book left the app for the landing page,
+   * and a reload dropped the reader back on the shelf.
+   */
+  const openBook = useCallback((worldId: string) => {
+    setOpenWorldId(worldId);
+    const url = `/library?book=${encodeURIComponent(worldId)}`;
+    if (window.location.pathname + window.location.search !== url) {
+      window.history.pushState({ book: worldId }, '', url);
+    }
+  }, []);
+
+  function closeBook() {
+    setAutoRenderWorldId(null);
+    setOpenWorldId(null);
+    // Step back over the entry openBook pushed, so Back from the shelf goes
+    // where it went before the book was opened; a reloaded book has none.
+    if (window.history.state?.book) window.history.back();
+    else window.history.replaceState(null, '', '/library');
+  }
+
+  useEffect(() => {
+    const onPop = () => setOpenWorldId(new URLSearchParams(window.location.search).get('book'));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // A reload inside a book reopens it.
+  useEffect(() => {
+    const book = new URLSearchParams(window.location.search).get('book');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (book) setOpenWorldId(book);
+  }, []);
+
+  // A ?book= that names no book on this shelf (deleted, or another browser's).
+  useEffect(() => {
+    // Every path that opens a book refreshes the shelf first, so the world is
+    // listed by the time its id is set.
+    if (!loaded || !openWorldId || worlds.some((world) => world.id === openWorldId)) return;
+    window.history.replaceState(null, '', '/library');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpenWorldId(null);
+  }, [loaded, openWorldId, worlds]);
 
   // "read the long fall" on the landing page lands here. Seeding the fixture is
   // local-only and costs no quota, so it can happen without asking — but only
@@ -99,18 +143,19 @@ export default function Home() {
     (async () => {
       const shelf = await listWorlds();
       const existing = shelf.find((world) => world.title === fixtureChapter.worldTitle);
-      setOpenWorldId(existing ? existing.id : await seedFixtureWorld());
+      const worldId = existing ? existing.id : await seedFixtureWorld();
       await refreshWorlds();
+      openBook(worldId);
     })().catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : 'Could not load the fixture world.');
     });
-  }, [loaded, refreshWorlds]);
+  }, [loaded, refreshWorlds, openBook]);
 
   async function seedFixture() {
     try {
       const worldId = await seedFixtureWorld();
       await refreshWorlds();
-      setOpenWorldId(worldId);
+      openBook(worldId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load the fixture world.');
     }
@@ -157,10 +202,7 @@ export default function Home() {
         chapters={chapters}
         images={images}
         autoRender={autoRenderWorldId === openWorld.id}
-        onClose={() => {
-          setAutoRenderWorldId(null);
-          setOpenWorldId(null);
-        }}
+        onClose={closeBook}
         onImagesChanged={async () => {
           // Appending a chapter replaces the world's canon, so the world record
           // has to be re-read too — otherwise the next rule would be reasoned
@@ -174,13 +216,13 @@ export default function Home() {
   return (
     <Library
       worlds={worlds}
-      onOpen={setOpenWorldId}
+      onOpen={openBook}
       onChanged={refreshWorlds}
       onSeedFixture={seedFixture}
       onCreated={async (worldId) => {
         await refreshWorlds();
         setAutoRenderWorldId(worldId);
-        setOpenWorldId(worldId);
+        openBook(worldId);
       }}
     />
   );
