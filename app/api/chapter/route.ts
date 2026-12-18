@@ -25,6 +25,13 @@ import { validateChapter } from '@/lib/validate';
 // Two thinking calls, each with one possible retry, each able to walk the
 // model fallback list. Hobby allows 300.
 export const maxDuration = 300;
+/**
+ * When the Gemini calls must have given up: early enough to answer before the
+ * platform kills the function, since a killed function returns a bare 504 and
+ * the finished story with it. Out of time, step 2 fails like a busy model —
+ * with the draft — and "try again" starts a fresh 300 seconds on the plates.
+ */
+const DEADLINE_MARGIN_MS = 20_000;
 
 const STORY_MAX_OUTPUT_TOKENS = 16_384;
 const PLATES_MAX_OUTPUT_TOKENS = 32_768;
@@ -53,7 +60,9 @@ const NO_USAGE: GeminiUsage = { promptTokens: 0, outputTokens: 0, thinkingTokens
 
 const requestSchema = z
   .object({
-    rule: z.string().min(1).max(300),
+    // Wider than the composer's 300: this is pre-flight's restatement, which
+    // can run longer than what was typed — and rejecting it here is final.
+    rule: z.string().min(1).max(1000),
     chapterNumber: z.number().int().min(1),
     /**
      * Which pipeline to run, decided at pre-flight. Optional so an older client
@@ -88,6 +97,7 @@ export async function POST(request: Request) {
     );
   }
   const input = parsedRequest.data;
+  const deadline = Date.now() + maxDuration * 1000 - DEADLINE_MARGIN_MS;
 
   let config: Config;
   try {
@@ -98,22 +108,23 @@ export async function POST(request: Request) {
   }
 
   if (input.draft) {
-    return buildPlates(input, config, input.draft, NO_USAGE);
+    return buildPlates(input, config, input.draft, NO_USAGE, deadline);
   }
 
-  const written = await writeStory(input, config);
+  const written = await writeStory(input, config, deadline);
   if (!written.ok) return written.response;
 
   // Each call walks the model list from the top rather than staying on
   // whichever model wrote the story: a fallback can take minutes per call
   // (gemini-3.8-flash: 65s for one sentence), and the main model is often
   // free again by the time step 2 starts.
-  return buildPlates(input, config, { story: written.story, model: written.model }, written.usage);
+  return buildPlates(input, config, { story: written.story, model: written.model }, written.usage, deadline);
 }
 
 async function writeStory(
   input: Input,
   config: Config,
+  deadline: number,
 ): Promise<
   { ok: true; story: ParsedStory; usage: GeminiUsage; model: string } | { ok: false; response: NextResponse }
 > {
@@ -129,6 +140,7 @@ async function writeStory(
       prompt: buildStoryPrompt({ ...input, problems: attempt === 1 ? undefined : problems }),
       maxOutputTokens: STORY_MAX_OUTPUT_TOKENS,
       thinking: true,
+      deadline,
     });
 
     if (!result.ok) {
@@ -190,6 +202,7 @@ async function buildPlates(
   config: Config,
   draft: StoryDraft,
   storyUsage: GeminiUsage,
+  deadline: number,
 ) {
   const first = input.chapterNumber === 1;
   const { story } = draft;
@@ -208,6 +221,7 @@ async function buildPlates(
       schema,
       maxOutputTokens: PLATES_MAX_OUTPUT_TOKENS,
       thinking: true,
+      deadline,
     });
 
     if (!result.ok) {

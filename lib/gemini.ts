@@ -43,6 +43,14 @@ interface CallOptions {
   maxOutputTokens: number;
   /** Off for the pre-flight classifier, on for chapter reasoning. */
   thinking: boolean;
+  /**
+   * Epoch ms by which this call must have given up. The route's platform
+   * limit (300s on Vercel) kills the function outright, and a killed function
+   * answers with a bare 504 the client cannot read — losing a finished story.
+   * Past the deadline no new model is tried and the per-model timeout shrinks,
+   * so the route always lives long enough to answer, draft included.
+   */
+  deadline?: number;
 }
 
 interface JsonCallOptions extends CallOptions {
@@ -108,6 +116,15 @@ const BUSY_PAUSE_MS = 20_000;
  */
 const MODEL_TIMEOUT_MS = 180_000;
 const TIMED_OUT = 504;
+/** Not worth starting a model with less than this left before the deadline. */
+const MIN_ATTEMPT_MS = 15_000;
+
+const remaining = (deadline?: number) => (deadline === undefined ? Infinity : deadline - Date.now());
+const outOfTime = (): GeminiFailure => ({
+  kind: 'http',
+  status: TIMED_OUT,
+  message: 'Ran out of time waiting for a model to answer.',
+});
 
 const isBusy = (failure: GeminiFailure) => failure.kind === 'http' && failure.status === 503;
 const isOverloaded = (failure: GeminiFailure) =>
@@ -135,6 +152,10 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
   const failures: GeminiFailure[] = [];
 
   const attempt = async (model: string): Promise<CallResult | undefined> => {
+    if (remaining(options.deadline) < MIN_ATTEMPT_MS) {
+      failures.push(outOfTime());
+      return undefined;
+    }
     const started = Date.now();
     const result = await callModel(options, model, schema);
     const seconds = Math.round((Date.now() - started) / 1000);
@@ -146,7 +167,10 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
   };
 
   for (let pass = 0; pass < 2 && pending.length > 0; pass++) {
-    if (pass > 0) await new Promise((resolve) => setTimeout(resolve, BUSY_PAUSE_MS));
+    if (pass > 0) {
+      if (remaining(options.deadline) < BUSY_PAUSE_MS + MIN_ATTEMPT_MS) break;
+      await new Promise((resolve) => setTimeout(resolve, BUSY_PAUSE_MS));
+    }
     const busy: string[] = [];
     for (const model of pending) {
       const result = await attempt(model);
@@ -161,7 +185,7 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
     if (result) return result;
   }
 
-  return { ok: false, failure: mostUseful(failures) };
+  return { ok: false, failure: failures.length > 0 ? mostUseful(failures) : outOfTime() };
 }
 
 /**
@@ -197,14 +221,15 @@ function describe(failure: GeminiFailure): string {
 }
 
 async function callModel(
-  { apiKey, prompt, maxOutputTokens, thinking }: CallOptions,
+  { apiKey, prompt, maxOutputTokens, thinking, deadline }: CallOptions,
   model: string,
   schema: unknown,
 ): Promise<CallResult> {
-  const signal = AbortSignal.timeout(MODEL_TIMEOUT_MS);
+  const timeoutMs = Math.min(MODEL_TIMEOUT_MS, Math.max(1, remaining(deadline)));
+  const signal = AbortSignal.timeout(timeoutMs);
   const timedOut = (): CallResult => ({
     ok: false,
-    failure: { kind: 'http', status: TIMED_OUT, message: `${model} did not answer within ${MODEL_TIMEOUT_MS / 1000}s.` },
+    failure: { kind: 'http', status: TIMED_OUT, message: `${model} did not answer within ${Math.round(timeoutMs / 1000)}s.` },
   });
 
   let response: Response;

@@ -92,14 +92,14 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: trimmed }),
       });
-      const body = await response.json();
+      const body = await readBody(response);
 
       if (!response.ok) {
         setPhase(describeFailure(body));
         return;
       }
 
-      const verdict = body as PreflightResult;
+      const verdict = body as unknown as PreflightResult;
       if (verdict.verdict === 'unusable') {
         setPhase({ kind: 'rejected', reason: verdict.reason });
         return;
@@ -146,7 +146,7 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const body = await response.json();
+      const body = await readBody(response);
 
       if (!response.ok) {
         if (body.error === 'rate_limit' && !rateLimitRetried.current) {
@@ -156,7 +156,7 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
             rule,
             mode,
             secondsLeft: Number(body.retryAfterSeconds) || 30,
-            message: body.message,
+            message: String(body.message ?? ''),
           });
           return;
         }
@@ -432,6 +432,21 @@ function Panel({ children, tone }: { children: React.ReactNode; tone?: 'alert' }
 }
 
 /**
+ * The server's JSON, or a stand-in when there is none. A function the platform
+ * killed for running too long answers with a bare 504 page, not our JSON — and
+ * a parse error there used to read as "your book couldn't be saved", final,
+ * with the finished story thrown away. It is a timeout, and retryable.
+ */
+async function readBody(response: Response): Promise<Record<string, unknown>> {
+  const body = await response.json().catch(() => null);
+  if (body && typeof body === 'object') return body as Record<string, unknown>;
+  return {
+    error: response.status === 504 || response.status === 408 ? 'timeout' : 'upstream',
+    message: `The server answered ${response.status} with no details.`,
+  };
+}
+
+/**
  * What went wrong, said for a reader rather than a developer. The server's
  * message is kept for the "technical details" fold — it names models and
  * quotas, which is right for debugging and wrong as the headline.
@@ -457,6 +472,10 @@ function describeFailure(body: Record<string, unknown>): Extract<Phase, { kind: 
     config: {
       title: 'Story-sim isn’t set up yet',
       help: 'The app is missing its settings, so it can’t make books right now. Whoever runs it needs to fix this.',
+    },
+    timeout: {
+      title: 'That took too long',
+      help: 'The writing service was too slow to answer this time. This is usually temporary, so try again.',
     },
     bad_request: {
       title: 'Something went wrong on our side',

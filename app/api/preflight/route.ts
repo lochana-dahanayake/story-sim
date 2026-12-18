@@ -39,6 +39,8 @@ export async function POST(request: Request) {
     schema: preflightSchemaForGemini,
     maxOutputTokens: 300,
     thinking: false,
+    // Answer before the 60s platform limit cuts the function off.
+    deadline: Date.now() + (maxDuration - 10) * 1000,
   });
 
   if (!result.ok) {
