@@ -118,6 +118,12 @@ const MODEL_TIMEOUT_MS = 180_000;
 const TIMED_OUT = 504;
 /** Not worth starting a model with less than this left before the deadline. */
 const MIN_ATTEMPT_MS = 15_000;
+/**
+ * Held back from the main models when a last resort exists. Live, a hung
+ * gemini-3.6-flash took 180s and a slow 3.8 the rest, and the request ended
+ * "busy" at 280s without Lite ever being asked — Lite answers in seconds.
+ */
+const LAST_RESORT_RESERVE_MS = 45_000;
 
 const remaining = (deadline?: number) => (deadline === undefined ? Infinity : deadline - Date.now());
 const outOfTime = (): GeminiFailure => ({
@@ -151,13 +157,21 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
   let pending = [...options.models];
   const failures: GeminiFailure[] = [];
 
-  const attempt = async (model: string): Promise<CallResult | undefined> => {
-    if (remaining(options.deadline) < MIN_ATTEMPT_MS) {
+  const lastResort = options.lastResort ?? [];
+  // The main models stop short of the deadline so the last resort still gets
+  // its turn; without a last resort they may use all of it.
+  const mainDeadline =
+    options.deadline !== undefined && lastResort.length > 0
+      ? options.deadline - LAST_RESORT_RESERVE_MS
+      : options.deadline;
+
+  const attempt = async (model: string, deadline = options.deadline): Promise<CallResult | undefined> => {
+    if (remaining(deadline) < MIN_ATTEMPT_MS) {
       failures.push(outOfTime());
       return undefined;
     }
     const started = Date.now();
-    const result = await callModel(options, model, schema);
+    const result = await callModel({ ...options, deadline }, model, schema);
     const seconds = Math.round((Date.now() - started) / 1000);
     if (result.ok) console.info(`[gemini] ${model}: answered in ${seconds}s`);
     if (result.ok || !handsOver(result.failure)) return result;
@@ -168,19 +182,19 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
 
   for (let pass = 0; pass < 2 && pending.length > 0; pass++) {
     if (pass > 0) {
-      if (remaining(options.deadline) < BUSY_PAUSE_MS + MIN_ATTEMPT_MS) break;
+      if (remaining(mainDeadline) < BUSY_PAUSE_MS + MIN_ATTEMPT_MS) break;
       await new Promise((resolve) => setTimeout(resolve, BUSY_PAUSE_MS));
     }
     const busy: string[] = [];
     for (const model of pending) {
-      const result = await attempt(model);
+      const result = await attempt(model, mainDeadline);
       if (result) return result;
       if (isBusy(failures.at(-1)!)) busy.push(model);
     }
     pending = busy;
   }
 
-  for (const model of options.lastResort ?? []) {
+  for (const model of lastResort) {
     const result = await attempt(model);
     if (result) return result;
   }
@@ -209,7 +223,7 @@ function describe(failure: GeminiFailure): string {
       return failure.status === 503
         ? 'busy (503)'
         : failure.status === TIMED_OUT
-          ? `no answer within ${MODEL_TIMEOUT_MS / 1000}s`
+          ? 'no answer in time'
           : `HTTP ${failure.status}`;
     case 'rate_limit':
       return `per-minute limit (${failure.quotaId})`;
