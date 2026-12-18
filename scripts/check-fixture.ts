@@ -283,6 +283,16 @@ console.log(`  styleBible: ${styleBible.length}/${PROMPT_LIMITS.styleBible} char
     `Attach wrong: ${JSON.stringify([attached.pages[0].entityRefs, attached.pages[1].entityRefs])}`,
   );
 
+  // The same with an accented name. `\bZoë\b` never matches "Zoë": a plain
+  // `\b` counts ë as a non-word character, so she was never attached.
+  const withZoe = JSON.parse(JSON.stringify(withMara).replaceAll('Mara', 'Zoë')) as typeof withMara;
+  const { chapter: accented } = normaliseChapter(withZoe, FIXTURE_RULE);
+  expect(
+    accented.pages[0].entityRefs.join() === 'Zoë,The Spindle',
+    'An accented name in the text joins the picture too',
+    `Accented attach wrong: ${JSON.stringify(accented.pages[0].entityRefs)}`,
+  );
+
   // Named but absent: "Mia was gone" over a scene of the hero alone. Neither
   // auto-attached nor kept if the model listed her.
   const missing = {

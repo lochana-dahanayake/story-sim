@@ -24,11 +24,7 @@ import {
   type Effect,
   type WorldCanon,
 } from './types';
-
-/** Model-authored words are spliced into a RegExp; escape them first. */
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { wholeWords } from './words';
 
 export interface ValidateOptions {
   chapterNumber: number;
@@ -285,7 +281,7 @@ export function validateChapter(
   // drawing men in later pages was.
   const neverDrawn = chapter.worldCanon.neverDrawn.map((w) => w.trim()).filter(Boolean);
   if (neverDrawn.length > 0) {
-    const banned = new RegExp(`\\b(?:${neverDrawn.map(escapeRegExp).join('|')})\\b`, 'i');
+    const banned = wholeWords(neverDrawn, 'i');
     const styleBible = chapter.styleBible ?? worldStyleBible ?? '';
     const fields: [string, string][] = [
       ...chapter.pages.map((p): [string, string] => [`page ${p.index} imagePrompt`, p.imagePrompt]),

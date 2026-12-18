@@ -1,4 +1,5 @@
 import { repairBookkeeping, type RepairContext } from './repair';
+import { wholeWords } from './words';
 import {
   EXPLICIT_PEOPLE_PATTERN,
   PROMPT_LIMITS,
@@ -138,7 +139,7 @@ export function normaliseChapter(
     // who reached ten" named her on a page whose scene was "the boy stands
     // alone on a hill" — splicing her description in would draw her there.
     const present = (person: NamedEntity) =>
-      new RegExp(`\\b${escapeRegExp(person.name.trim())}\\b`, 'i').test(cleaned) ||
+      wholeWords([person.name.trim()], 'i').test(cleaned) ||
       (page.heroInScene ? OTHER_PERSON_PATTERN.test(cleaned) : hasSomebody(page, cleaned));
     const kept = page.entityRefs.filter((name) => {
       const person = people.find((p) => p.name === name);
@@ -187,7 +188,7 @@ function attachNamedPeople(
     // in a picture she was not in.
     const name = person.name.trim();
     if (!PROPER_NAME.test(name) || ROLE_WORDS.test(name)) continue;
-    if (!new RegExp(`\\b${escapeRegExp(name)}\\b`).test(page.text)) continue;
+    if (!wholeWords([name]).test(page.text)) continue;
     const isPerson = (name: string) => people.some((p) => p.name === name);
     const peopleRefs = refs.filter(isPerson);
     if (peopleRefs.length >= PROMPT_LIMITS.entityRefsPerPage) continue;
@@ -205,6 +206,3 @@ const PROPER_NAME = /^(?!the\s)\p{Lu}[\p{L}'’-]*(?:\s\p{Lu}[\p{L}'’-]*)*$/u;
 const ROLE_WORDS =
   /\b(?:mother|mum|mom|mama|father|dad|papa|grandmother|grandma|granny|nan|grandfather|grandpa|aunt|auntie|uncle|sister|brother|baby|teacher|doctor|nurse|baker|clerk|captain|mayor|queen|king)\b/i;
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
