@@ -474,6 +474,27 @@ for every `next/font/google` face, so `npm run build` passes `--webpack`.
 upgrade; if it is fixed, drop the flag. Self-hosting the fonts through
 `next/font/local` is the fallback if it is not.
 
+**Live end to end, 2026-12-19 — time is the binding limit, not tokens.** Rule
+`Rain falls upward from the ground into the sky`, run on a busy afternoon:
+
+| Step | Model | Time | Result |
+|---|---|---|---|
+| Story, first run | gemini-3.6-flash | 180s | no answer; 3.8-flash busy, then slow — ended `busy` at 280s |
+| Story, second run | gemini-3.6-flash | 147s | 14 pages, good |
+| Plates, same request | gemini-3.6-flash | 88s | cut off by the deadline |
+| Plates, resent with the draft | gemini-3.6-flash | 177s | answered, rejected (reasons were not logged then; they are now) |
+| Plates, retry | gemini-3.5-flash-lite | 10s | passed every rule, 1 repair |
+| Plates drawn | flux-1-schnell | 2.5–15s each | 13 of 14; page 13 refused as NSFW (8007), drew on retry |
+
+What changed because of it: the route answers before Vercel's 300s limit
+with the story as a draft (and hands the story straight over when under
+150s is left for the plan); the main models leave 45s for the last resort;
+rejected plans are logged; a refused plate is retried once in the pool and
+can be retried by hand. **Open:** on 3.6-flash the two steps together run
+past one request's budget, so a chapter is usually two requests. Lite wrote
+a plan that passed in 10s — whether the plates step should try Lite earlier
+is a judgement on plan quality, not yet made.
+
 ## Out of scope for v1
 
 Sharing and hosted galleries. JSON export is in; nothing else is.
