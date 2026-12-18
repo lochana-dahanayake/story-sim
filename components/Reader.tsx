@@ -210,6 +210,12 @@ export default function Reader({
     setDiagram({ chapterId, highlight: effectId });
   }
 
+  /** One refused picture, sent back through the pool on its own. */
+  async function retryPlate(target: StoredChapter, image: StoredImage) {
+    await putImage({ ...image, status: 'pending', failureCode: undefined, failureMessage: undefined });
+    await draw(target);
+  }
+
   /** Fixture tooling: judge the plate layout without spending neurons. */
   async function fillDemoArtwork() {
     if (!chapter) return;
@@ -355,6 +361,11 @@ export default function Reader({
                 : spread.image
             }
             onOpenChain={(effectId) => openChain(spread.chapter.id, effectId)}
+            onRetry={
+              spread.image?.status === 'refused' && renderingChapterIds.size === 0
+                ? () => retryPlate(spread.chapter, spread.image!)
+                : undefined
+            }
           />
         ) : null}
       </main>

@@ -9,6 +9,11 @@ interface Props {
   effect?: Effect;
   image?: StoredImage;
   onOpenChain: (effectId: string) => void;
+  /**
+   * Offered on a refused picture. Seeds are no longer sent, so a second try
+   * draws a different image, and a refusal is often not repeated.
+   */
+  onRetry?: () => void;
 }
 
 /**
@@ -19,7 +24,7 @@ interface Props {
  * Text never waits on artwork. Every page exists the moment phase 1
  * returns, so a missing image is a state to render, not a reason to block.
  */
-export default function PlatePage({ page, effect, image, onOpenChain }: Props) {
+export default function PlatePage({ page, effect, image, onOpenChain, onRetry }: Props) {
   const blob = image?.blob ?? null;
   // Created and revoked by the same effect. A memoised URL revoked in an
   // effect cleanup broke in development: Strict Mode runs the cleanup once on
@@ -51,7 +56,7 @@ export default function PlatePage({ page, effect, image, onOpenChain }: Props) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={page.altText} className="h-full w-full object-cover" />
         ) : (
-          <PlateAbsence status={status} />
+          <PlateAbsence status={status} onRetry={onRetry} />
         )}
 
         {/* Desktop: the band sits over the quiet lower third.
@@ -110,7 +115,7 @@ export default function PlatePage({ page, effect, image, onOpenChain }: Props) {
   );
 }
 
-function PlateAbsence({ status }: { status: StoredImage['status'] }) {
+function PlateAbsence({ status, onRetry }: { status: StoredImage['status']; onRetry?: () => void }) {
   if (status === 'refused') {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--raised)] p-8 text-center">
@@ -126,6 +131,12 @@ function PlateAbsence({ status }: { status: StoredImage['status'] }) {
         <p className="max-w-xs text-[0.95rem] leading-relaxed text-[var(--dimmer)]">
           The drawing service wouldn’t draw this one. The rest of the book is fine.
         </p>
+        {onRetry && (
+          // Above the text band, which covers the lower third on wide screens.
+          <button type="button" onClick={onRetry} className="btn relative z-10" title="Uses part of today’s shared free allowance.">
+            Try this picture again
+          </button>
+        )}
       </div>
     );
   }
