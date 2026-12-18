@@ -78,8 +78,14 @@ export async function renderChapter(
     onProgress,
   } = options;
 
+  // `generating` is included: a run owns every plate it touches, so a plate
+  // still marked generating when a run starts was orphaned by a closed tab or a
+  // reload mid-draw. Leaving it out stranded it forever — never drawn, never
+  // counted as missing. The caller guarantees one run per chapter at a time.
   const queue = images
-    .filter((image) => image.status === 'pending' || image.status === 'failed')
+    .filter(
+      (image) => image.status === 'pending' || image.status === 'failed' || image.status === 'generating',
+    )
     .sort((a, b) => a.pageIndex - b.pageIndex);
 
   let cursor = 0;

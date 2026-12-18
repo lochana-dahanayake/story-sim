@@ -40,7 +40,14 @@ export default function Reader({
    * is the normal state: the book opens on plate 1, not on the machinery.
    */
   const [diagram, setDiagram] = useState<{ chapterId: string; highlight?: string } | null>(null);
-  const [renderingChapterId, setRenderingChapterId] = useState<string | null>(null);
+  /**
+   * Every chapter with a render run in flight. A set, not one id: appending a
+   * chapter while the last is still drawing starts a second run, and a single
+   * id let the first chapter read as idle again — offering a "Draw" button that
+   * would start a duplicate pool over the same plates and pay for them twice.
+   */
+  const [renderingChapterIds, setRenderingChapterIds] = useState<ReadonlySet<string>>(new Set());
+  const renderingNow = useRef(new Set<string>());
   const [composing, setComposing] = useState(false);
   const [pendingSpreadKey, setPendingSpreadKey] = useState<string | null>(null);
   const touchStart = useRef<number | null>(null);
@@ -65,12 +72,18 @@ export default function Reader({
     total: chapter?.pages.length ?? 0,
     ready: plates.filter((p) => p.status === 'ready').length,
     refused: plates.filter((p) => p.status === 'refused').length,
-    pending: plates.filter((p) => p.status === 'pending' || p.status === 'failed').length,
+    // `generating` outside a live run is a plate orphaned by a closed tab: it
+    // still needs a picture, and the next run will draw it.
+    pending: plates.filter(
+      (p) => p.status === 'pending' || p.status === 'failed' || p.status === 'generating',
+    ).length,
   };
 
   const draw = useCallback(
     async (target: StoredChapter) => {
-      setRenderingChapterId(target.id);
+      if (renderingNow.current.has(target.id)) return;
+      renderingNow.current.add(target.id);
+      setRenderingChapterIds(new Set(renderingNow.current));
       try {
         const stored = await listImages(target.id);
         await putChapter({ ...target, status: 'rendering', haltedAt: undefined, haltMessage: undefined });
@@ -86,7 +99,8 @@ export default function Reader({
           haltMessage: summary.halt?.message,
         });
       } finally {
-        setRenderingChapterId(null);
+        renderingNow.current.delete(target.id);
+        setRenderingChapterIds(new Set(renderingNow.current));
         onImagesChanged();
       }
     },
@@ -101,7 +115,7 @@ export default function Reader({
     );
     if (!hasPending) return;
     autoRenderStarted.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     draw(chapter);
   }, [autoRender, chapter, images, draw]);
 
@@ -129,6 +143,15 @@ export default function Reader({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      // Keys typed into a field belong to the field: arrow keys move the caret
+      // in the next-chapter box, they do not turn pages. Modified keys belong
+      // to the browser (Alt+← is Back).
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+
       // The diagram is a detour, not a page. Turning keys do nothing there, and
       // Escape steps back to the plate you left rather than out of the book.
       if (diagram) {
@@ -158,13 +181,15 @@ export default function Reader({
           setCurrent(spreads.length - 1);
           break;
         case 'Escape':
-          onClose();
+          // Not while the composer is open: closing the book there would
+          // abandon a chapter mid-write, and its plates would never auto-draw.
+          if (!composing) onClose();
           break;
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, onClose, spreads.length, diagram]);
+  }, [go, onClose, spreads.length, diagram, composing]);
 
   function openPage(chapterId: string, pageIndex: number) {
     const target = spreads.findIndex((s) => s.key === `${chapterId}:${pageIndex}`);
@@ -221,7 +246,7 @@ export default function Reader({
     onImagesChanged();
   }
 
-  const isRendering = renderingChapterId === chapter?.id;
+  const isRendering = chapter ? renderingChapterIds.has(chapter.id) : false;
   const halt: HaltReason | null =
     chapter?.status === 'halted_quota'
       ? { kind: 'quota', message: chapter.haltMessage ?? '' }
@@ -306,7 +331,13 @@ export default function Reader({
           <PlatePage
             page={spread.page}
             effect={spread.effect}
-            image={spread.image}
+            image={
+              // "Drawing this picture…" only while a run is actually drawing it;
+              // a plate orphaned by a closed tab is simply not drawn yet.
+              spread.image?.status === 'generating' && !renderingChapterIds.has(spread.chapter.id)
+                ? { ...spread.image, status: 'pending' }
+                : spread.image
+            }
             onOpenChain={(effectId) => openChain(spread.chapter.id, effectId)}
           />
         ) : null}

@@ -19,6 +19,14 @@ export default function Home() {
   /** Set only when a world was just built, so its plates draw without asking. */
   const [autoRenderWorldId, setAutoRenderWorldId] = useState<string | null>(null);
   const [chapters, setChapters] = useState<StoredChapter[]>([]);
+  /**
+   * Which world `chapters` and `images` were read for. The Reader mounts only
+   * once this matches the open world: opening a second book used to mount it
+   * on the first book's chapters for a beat — and a freshly made world could
+   * auto-draw the previous book's pending plates instead of its own.
+   */
+  const [loadedWorldId, setLoadedWorldId] = useState<string | null>(null);
+  const openWorldIdRef = useRef<string | null>(null);
   const [images, setImages] = useState<Map<string, StoredImage>>(new Map());
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,8 +47,11 @@ export default function Home() {
   const refreshOpenWorld = useCallback(async (worldId: string) => {
     const loadedChapters = await listChapters(worldId);
     const all = await Promise.all(loadedChapters.map((chapter) => listImages(chapter.id)));
+    // A slow read for a book that has since been closed must not land.
+    if (openWorldIdRef.current !== worldId) return;
     setChapters(loadedChapters);
     setImages(new Map(all.flat().map((image) => [image.id, image])));
+    setLoadedWorldId(worldId);
   }, []);
 
   // Both effects load from IndexedDB and set state only after an await, so no
@@ -51,8 +62,13 @@ export default function Home() {
   }, [refreshWorlds]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (openWorldId) refreshOpenWorld(openWorldId);
+    openWorldIdRef.current = openWorldId;
+     
+    if (openWorldId) {
+      refreshOpenWorld(openWorldId).catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : 'Could not open this book.');
+      });
+    }
   }, [openWorldId, refreshOpenWorld]);
 
   // "read the long fall" on the landing page lands here. Seeding the fixture is
@@ -105,6 +121,14 @@ export default function Home() {
     return (
       <main className="flex min-h-dvh items-center justify-center">
         <p className="text-[1.05rem] text-[var(--dimmer)]">Opening your books…</p>
+      </main>
+    );
+  }
+
+  if (openWorld && loadedWorldId !== openWorld.id) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center">
+        <p className="text-[1.05rem] text-[var(--dimmer)]">Opening “{openWorld.title}”…</p>
       </main>
     );
   }

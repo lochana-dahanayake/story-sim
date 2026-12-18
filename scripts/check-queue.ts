@@ -198,11 +198,13 @@ async function main() {
   partial[0].status = 'ready';
   partial[1].status = 'refused';
   partial[2].status = 'failed';
+  // Orphaned by a tab closed mid-draw: no run is drawing it any more.
+  partial[3].status = 'generating';
   const transport: Transport = async () => ready();
   const { options } = harness(transport);
   const summary = await renderChapter(chapter, partial, options);
 
-  check('resume skips ready plates', summary.rendered === 10, `got ${summary.rendered}`);
+  check('resume skips ready plates and redraws an orphaned one', summary.rendered === 10, `got ${summary.rendered}`);
   check('resume leaves a refusal alone', summary.refused === 0);
 }
 
