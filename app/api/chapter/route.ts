@@ -217,6 +217,20 @@ async function writeStory(
   };
 }
 
+/**
+ * A rejected picture plan, on one line. Thresholds are calibrated against live
+ * output, and a plan the main model took three minutes to write was thrown
+ * away with no record of which rule it broke.
+ */
+function logRejected(attempt: number, model: string, violations: string[]) {
+  console.warn(
+    `[chapter] plates attempt ${attempt} from ${model} rejected (${violations.length}): ${violations
+      .slice(0, 8)
+      .map((v) => v.slice(0, 200))
+      .join(' | ')}`,
+  );
+}
+
 /** Joins the story pass's prose onto step 2's plates. Text comes from the story, always. */
 function mergeChapter(plates: PlatesResponse, story: ParsedStory, first: boolean): ChapterResponse {
   const byIndex = new Map(plates.pages.map((p) => [p.index, p]));
@@ -287,6 +301,7 @@ async function buildPlates(
     const parsed = platesResponseSchema.safeParse(result.value);
     if (!parsed.success) {
       lastViolations = parsed.error.issues.map((issue) => `Shape: ${issue.path.join('.')} — ${issue.message}`);
+      logRejected(attempt, result.model, lastViolations);
       continue;
     }
 
@@ -322,6 +337,7 @@ async function buildPlates(
     }
 
     lastViolations = violations;
+    logRejected(attempt, result.model, violations);
   }
 
   return NextResponse.json(
