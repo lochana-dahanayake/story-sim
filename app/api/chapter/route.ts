@@ -32,6 +32,13 @@ export const maxDuration = 300;
  * with the draft — and "try again" starts a fresh 300 seconds on the plates.
  */
 const DEADLINE_MARGIN_MS = 20_000;
+/**
+ * Time the picture plan needs to stand a fair chance. Live, gemini-3.6-flash
+ * took 147s on the story and did not finish the plan in the 88s left, so
+ * that call was spent for nothing. Below this, the story goes straight back
+ * as a draft and the client sends it again at once with a full budget.
+ */
+const PLATES_MIN_BUDGET_MS = 150_000;
 
 const STORY_MAX_OUTPUT_TOKENS = 16_384;
 const PLATES_MAX_OUTPUT_TOKENS = 32_768;
@@ -123,11 +130,17 @@ export async function POST(request: Request) {
   }
   if (!written.ok) return written.response;
 
+  const draft: StoryDraft = { story: written.story, model: written.model };
+  if (deadline - Date.now() < PLATES_MIN_BUDGET_MS) {
+    // Not a failure: the story is done and the plan gets its own request.
+    return NextResponse.json({ continue: true, draft }, { status: 202 });
+  }
+
   // Each call walks the model list from the top rather than staying on
   // whichever model wrote the story: a fallback can take minutes per call
   // (gemini-3.8-flash: 65s for one sentence), and the main model is often
   // free again by the time step 2 starts.
-  return buildPlatesSafely(input, config, { story: written.story, model: written.model }, written.usage, deadline);
+  return buildPlatesSafely(input, config, draft, written.usage, deadline);
 }
 
 /**

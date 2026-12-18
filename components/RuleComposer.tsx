@@ -178,6 +178,16 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
         return;
       }
 
+      // The story is written but there was no time left to plan its pictures
+      // in the same request. Carry straight on with the draft: one click, one
+      // book. A draft-carrying request never answers this way, so it cannot loop.
+      if (body.continue && body.draft && draft === undefined) {
+        keptDraft.current = { key: draftKey, draft: body.draft };
+        saveDraft(draftKey, body.draft);
+        await generate(rule, mode);
+        return;
+      }
+
       const chapter = chapterResponseSchema.parse(body.chapter);
       const models = body.models as ChapterModels | undefined;
       keptDraft.current = null;
