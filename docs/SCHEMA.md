@@ -572,7 +572,7 @@ v8 export is JSON, images excluded.
   world,                         // the full StoredWorld, canon incl. neverDrawn
   chapters: [{
     id, number, rule, mode, ruleType, transitionNote, status,
-    haltMessage, haltedAt,        // why drawing stopped, when it did
+    haltKind, haltMessage, haltedAt, // why drawing stopped, when it did
     diagramHints, throughLine, hero, summary, plan,
     models,                      // { story, plates } — which Gemini model wrote each
     priorCanon, arc, chain, pages,
@@ -585,7 +585,7 @@ v8 export is JSON, images excluded.
 
 `arc` arrived in v3, `mode` in v4, `throughLine` in v5, `hero` and `summary` in
 v6, `models` in v7 (a busy model hands over to a fallback, so a chapter's
-writing is judged knowing which model wrote it), `haltMessage` and `haltedAt`
+writing is judged knowing which model wrote it), `haltKind`, `haltMessage`, `haltedAt`
 in v8 (a half-drawn book showed which plates were missing, not why) — each because the export is the artefact a chapter is reviewed from, and a
 field missing from it reads as a feature that never shipped. `promptUsed` is
 the fully assembled prompt, which is what makes an export enough to debug a

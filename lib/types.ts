@@ -460,6 +460,13 @@ export interface StoredChapter {
   haltedAt?: number;
   haltMessage?: string;
   /**
+   * Which kind of halt, from the render pool. `status` alone folds config and
+   * systemic halts into `halted_error`, and the reader then told a reader whose
+   * run hit our own bug that it was "usually temporary". Absent on chapters
+   * halted before it was stored; those read as `error`.
+   */
+  haltKind?: 'quota' | 'config' | 'error' | 'systemic';
+  /**
    * The canon this chapter branched off, snapshotted at generation. The world's
    * canon is replaced each chapter, but the chain's invariant and liveTension
    * refs point into the canon that existed *then* — without this the reasoning

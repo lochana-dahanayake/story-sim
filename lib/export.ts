@@ -38,7 +38,7 @@ import type { StoredWorld } from './types';
  * plates. A busy model hands over to a fallback, so judging a chapter's writing
  * means knowing whether the main model or the last resort wrote it.
  *
- * v8 adds `haltMessage` and `haltedAt`. A chapter that stopped drawing kept
+ * v8 adds `haltKind`, `haltMessage` and `haltedAt`. A chapter that stopped drawing kept
  * its reason on the record but not in the export, so a review of a half-drawn
  * book could see which plates were missing and not why the run stopped.
  */
@@ -58,6 +58,7 @@ export interface WorldExport {
     transitionNote?: string;
     status: string;
     /** Why drawing stopped, when it did. Omitted before v8. */
+    haltKind?: string;
     haltMessage?: string;
     /** When a quota halt happened (epoch ms). Omitted before v8. */
     haltedAt?: number;
@@ -111,6 +112,7 @@ export async function buildWorldExport(world: StoredWorld): Promise<WorldExport>
       ruleType: chapter.ruleType,
       transitionNote: chapter.transitionNote,
       status: chapter.status,
+      haltKind: chapter.haltKind,
       haltMessage: chapter.haltMessage,
       haltedAt: chapter.haltedAt,
       diagramHints: chapter.diagramHints,

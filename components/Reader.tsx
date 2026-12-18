@@ -86,7 +86,13 @@ export default function Reader({
       setRenderingChapterIds(new Set(renderingNow.current));
       try {
         const stored = await listImages(target.id);
-        await putChapter({ ...target, status: 'rendering', haltedAt: undefined, haltMessage: undefined });
+        await putChapter({
+          ...target,
+          status: 'rendering',
+          haltedAt: undefined,
+          haltMessage: undefined,
+          haltKind: undefined,
+        });
 
         const summary = await renderChapter(target, stored, {
           onProgress: () => onImagesChanged(),
@@ -97,6 +103,7 @@ export default function Reader({
           status: chapterStatusForHalt(summary.halt),
           haltedAt: summary.halt?.kind === 'quota' ? Date.now() : undefined,
           haltMessage: summary.halt?.message,
+          haltKind: summary.halt?.kind,
         });
       } finally {
         renderingNow.current.delete(target.id);
@@ -242,7 +249,13 @@ export default function Reader({
         neuronCost: 0,
       });
     }
-    await putChapter({ ...chapter, status: 'rendering', haltedAt: undefined, haltMessage: undefined });
+    await putChapter({
+      ...chapter,
+      status: 'rendering',
+      haltedAt: undefined,
+      haltMessage: undefined,
+      haltKind: undefined,
+    });
     onImagesChanged();
   }
 
@@ -251,7 +264,10 @@ export default function Reader({
     chapter?.status === 'halted_quota'
       ? { kind: 'quota', message: chapter.haltMessage ?? '' }
       : chapter?.status === 'halted_error'
-        ? { kind: 'error', message: chapter.haltMessage ?? '' }
+        ? {
+            kind: chapter.haltKind === 'config' || chapter.haltKind === 'systemic' ? chapter.haltKind : 'error',
+            message: chapter.haltMessage ?? '',
+          }
         : null;
 
   return (
