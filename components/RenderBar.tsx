@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { HaltReason } from '@/lib/imageQueue';
 import { formatDuration, formatLocalTime, quotaWindow } from '@/lib/quota';
 
@@ -118,30 +119,7 @@ function HaltStrip({
   onRender: () => void;
 }) {
   if (halt.kind === 'quota') {
-    const window = haltedAt ? quotaWindow(haltedAt) : null;
-    return (
-      <Strip tone="alert">
-        <div>
-          <p className="text-[1rem] text-[#f0c879]">
-            Today’s free pictures have run out — {ready} of {total} are drawn.
-          </p>
-          {!window?.ready && (
-            <p className="mt-0.5 text-[0.95rem] text-[var(--dim)]">
-              Your book is saved. More pictures can be drawn
-              {window
-                ? ` after ${formatLocalTime(window.resetAt)} (in ${formatDuration(window.msRemaining)})`
-                : ' tomorrow'}
-              . You can still read every page.
-            </p>
-          )}
-        </div>
-        {window?.ready && (
-          <button type="button" onClick={onRender} className="btn-primary">
-            Finish drawing
-          </button>
-        )}
-      </Strip>
-    );
+    return <QuotaStrip haltedAt={haltedAt} ready={ready} total={total} onRender={onRender} />;
   }
 
   return (
@@ -172,6 +150,55 @@ function HaltStrip({
       {halt.kind !== 'config' && (
         <button type="button" onClick={onRender} className="btn">
           Try again
+        </button>
+      )}
+    </Strip>
+  );
+}
+
+/**
+ * The quota halt, re-read once a minute. It used to be computed once at render,
+ * so a tab left open overnight kept saying "in 4h 40m" and never offered to
+ * finish drawing once the allowance came back.
+ */
+function QuotaStrip({
+  haltedAt,
+  ready,
+  total,
+  onRender,
+}: {
+  haltedAt?: number;
+  ready: number;
+  total: number;
+  onRender: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const window = haltedAt ? quotaWindow(haltedAt, now) : null;
+  return (
+    <Strip tone="alert">
+      <div>
+        <p className="text-[1rem] text-[#f0c879]">
+          {window?.ready
+            ? `The free pictures are back — ${ready} of ${total} are drawn so far.`
+            : `Today’s free pictures have run out — ${ready} of ${total} are drawn.`}
+        </p>
+        {!window?.ready && (
+          <p className="mt-0.5 text-[0.95rem] text-[var(--dim)]">
+            Your book is saved. More pictures can be drawn
+            {window
+              ? ` after ${formatLocalTime(window.resetAt)} (in ${formatDuration(window.msRemaining)})`
+              : ' tomorrow'}
+            . You can still read every page.
+          </p>
+        )}
+      </div>
+      {window?.ready && (
+        <button type="button" onClick={onRender} className="btn-primary">
+          Finish drawing
         </button>
       )}
     </Strip>
