@@ -68,7 +68,7 @@ export default function PlatePage({ page, effect, image, onOpenChain, onRetry }:
             text carries its own shadow so it survives a pale sky or a snowfield
             even where the scrim is thin. */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 hidden pt-32 sm:block"
+          className="pointer-events-none absolute inset-x-0 bottom-0 hidden pt-[14%] sm:block"
           style={{
             background:
               'linear-gradient(to top, rgba(0,0,0,0.94) 0%, rgba(0,0,0,0.90) 25%, rgba(0,0,0,0.76) 48%, rgba(0,0,0,0.50) 68%, rgba(0,0,0,0.22) 84%, rgba(0,0,0,0) 100%)',
