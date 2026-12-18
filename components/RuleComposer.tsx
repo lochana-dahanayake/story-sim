@@ -122,8 +122,8 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
 
   async function generate(rule: string, mode: PreflightMode) {
     const chapterNumber = appending ? target.chapterNumber : 1;
-    const draftKey = `${chapterNumber}|${mode}|${rule}`;
-    const draft = keptDraft.current?.key === draftKey ? keptDraft.current.draft : undefined;
+    const draftKey = `${appending ? target.world.id : 'new'}|${chapterNumber}|${mode}|${rule}`;
+    const draft = keptDraft.current?.key === draftKey ? keptDraft.current.draft : loadDraft(draftKey);
 
     setElapsed(0);
     setPhase({ kind: 'generating', rule, mode, startedAt: Date.now(), storyKept: draft !== undefined });
@@ -160,13 +160,20 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
           });
           return;
         }
-        if (body.draft) keptDraft.current = { key: draftKey, draft: body.draft };
         const error = String(body.error ?? 'upstream');
+        if (body.draft) {
+          keptDraft.current = { key: draftKey, draft: body.draft };
+          saveDraft(draftKey, body.draft);
+        } else if (error === 'bad_request' && draft !== undefined) {
+          // A stored story the server will not take must not be resent forever.
+          keptDraft.current = null;
+          dropDraft(draftKey);
+        }
         setPhase({
           ...describeFailure(body),
           retry: FINAL_ERRORS.has(error)
             ? undefined
-            : { rule, mode, storyKept: keptDraft.current?.key === draftKey },
+            : { rule, mode, storyKept: keptDraft.current?.key === draftKey || draft !== undefined },
         });
         return;
       }
@@ -174,6 +181,7 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
       const chapter = chapterResponseSchema.parse(body.chapter);
       const models = body.models as ChapterModels | undefined;
       keptDraft.current = null;
+      dropDraft(draftKey);
       if (appending) {
         await persistNextChapter(target.world, chapter, rule, target.chapterNumber, mode, models);
         onDone(target.world.id);
@@ -429,6 +437,54 @@ const panelClass = (tone?: 'alert') =>
 
 function Panel({ children, tone }: { children: React.ReactNode; tone?: 'alert' }) {
   return <section className={panelClass(tone)}>{children}</section>;
+}
+
+/**
+ * Finished stories whose picture plan failed, kept in this browser. The
+ * failure panel tells the reader the story "is saved", and a ref alone made
+ * that untrue the moment they reloaded, closed the tab, or came back after
+ * the day's allowance refilled. Keyed by world, chapter, mode and idea, so
+ * asking for the same thing again picks the story back up. Best-effort:
+ * storage that is full or blocked just means the story is written again.
+ */
+const DRAFTS_KEY = 'story-sim:drafts';
+const DRAFT_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
+type DraftStore = Record<string, { draft: unknown; savedAt: number }>;
+
+function readDrafts(): DraftStore {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? '{}') as DraftStore;
+    const now = Date.now();
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, entry]) => entry && now - entry.savedAt < DRAFT_TTL_MS),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function writeDrafts(drafts: DraftStore) {
+  try {
+    if (Object.keys(drafts).length === 0) localStorage.removeItem(DRAFTS_KEY);
+    else localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+  } catch {
+    /* best-effort */
+  }
+}
+
+function loadDraft(key: string): unknown {
+  return readDrafts()[key]?.draft;
+}
+
+function saveDraft(key: string, draft: unknown) {
+  writeDrafts({ ...readDrafts(), [key]: { draft, savedAt: Date.now() } });
+}
+
+function dropDraft(key: string) {
+  const drafts = readDrafts();
+  delete drafts[key];
+  writeDrafts(drafts);
 }
 
 /**
