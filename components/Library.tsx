@@ -12,6 +12,8 @@ interface WorldStats {
   chapters: number;
   pages: number;
   drawn: number;
+  /** Refused by the drawing service: placeholders, never "still to draw". */
+  refused: number;
 }
 
 interface Props {
@@ -43,12 +45,14 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
         const chapters = await listChapters(world.id);
         let pages = 0;
         let drawn = 0;
+        let refused = 0;
         for (const chapter of chapters) {
           const images = await listImages(chapter.id);
           pages += images.length;
           drawn += images.filter((image) => image.status === 'ready').length;
+          refused += images.filter((image) => image.status === 'refused').length;
         }
-        next[world.id] = { chapters: chapters.length, pages, drawn };
+        next[world.id] = { chapters: chapters.length, pages, drawn, refused };
       }
       if (!cancelled) setStats(next);
     })();
@@ -123,7 +127,7 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
           <ul className="space-y-3">
             {worlds.map((world) => {
               const stat = stats[world.id];
-              const unfinished = stat && stat.drawn < stat.pages;
+              const toDraw = stat ? stat.pages - stat.drawn - stat.refused : 0;
               return (
                 <li
                   key={world.id}
@@ -164,7 +168,7 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
                       {stat && (
                         <span>
                           {stat.chapters} chapter{stat.chapters === 1 ? '' : 's'}
-                          {unfinished && ` · ${stat.pages - stat.drawn} pictures still to draw`}
+                          {toDraw > 0 && ` · ${toDraw} picture${toDraw === 1 ? '' : 's'} still to draw`}
                         </span>
                       )}
                       <button
