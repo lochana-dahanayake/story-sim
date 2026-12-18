@@ -306,16 +306,29 @@ export function parseStory(raw: string, { first }: { first: boolean }): StoryPar
     new RegExp(`^[\\s*_#>]*${name}[\\s*_]*:[\\s*_]*(.+?)[\\s*_]*$`, 'im').exec(text)?.[1]?.trim();
 
   const problems: string[] = [];
-  const header = /^[\s*_#>]*page\s+(\d+)[\s*_:.\-—]*$/gim;
-  const marks = [...text.matchAll(header)];
+  // "PAGE 1" on its own line, as asked — or with the page's text after a
+  // colon or dash on the same line ("**Page 1:** Nell was nine…"), which
+  // models write often enough that refusing it spent a retry, and one of the
+  // day's Gemini requests, on a story that was fine.
+  const header = /^[\s*_#>]*page\s+(\d+)[\s*_]*(?:[:.\-—–][\s*_]*(.*?))?[\s*_]*$/gim;
+  // Pages come after the TITLE/SUMMARY/HERO lines, and the PLAN before them
+  // may well say "Page 7: the turn" — so the search starts past the last one.
+  const fieldsEnd = Math.max(
+    0,
+    ...[...text.matchAll(/^[\s*_#>]*(?:title|summary|hero)[\s*_]*:.*$/gim)].map(
+      (m) => (m.index ?? 0) + m[0].length,
+    ),
+  );
+  const marks = [...text.matchAll(header)].filter((mark) => (mark.index ?? 0) >= fieldsEnd);
 
   const pages: string[] = [];
   marks.forEach((mark, i) => {
     const start = (mark.index ?? 0) + mark[0].length;
     const end = i + 1 < marks.length ? marks[i + 1].index : text.length;
     pages.push(
-      text
-        .slice(start, end)
+      `${mark[2] ?? ''}\n${text.slice(start, end)}`
+        // A closing rule or "THE END" after the last page is not part of it.
+        .replace(/^[\s*_]*(?:[-*_]{3,}|the end[.!]?)[\s*_]*$/gim, '')
         // Markdown emphasis ("*Clink.*", and "*Ping. Ping." left unclosed) would
         // reach the reader as literal asterisks.
         .replace(/\*+/g, '')

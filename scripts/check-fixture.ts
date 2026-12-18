@@ -471,6 +471,21 @@ console.log(`  styleBible: ${styleBible.length}/${PROMPT_LIMITS.styleBible} char
     `Markdown dressing broke the parser: ${JSON.stringify(dressed)}`,
   );
 
+  // "**Page 1:** text" on one line, and a plan that mentions pages, under a
+  // closing rule and THE END — each once cost a retry or leaked into page 12.
+  const inline = parseStory(
+    `PLAN\nPage 7: the turn\n\nTITLE: The Long Fall\nSUMMARY: A girl saves a tower.\nHERO: Nell\n\n${pagesText(12).replace(/PAGE (\d+)\n/g, '**Page $1:** ')}\n\n---\n\n**THE END**`,
+    { first: true },
+  );
+  expect(
+    inline.ok &&
+      inline.story.pages.length === 12 &&
+      inline.story.pages[0].startsWith('Something happened on page 1') &&
+      inline.story.pages[11].endsWith('did something about it.'),
+    'Page text on the header line parses; a closing rule and THE END are not page text',
+    `Inline pages broke the parser: ${JSON.stringify(inline)}`,
+  );
+
   const emphasised = parseStory(
     `SUMMARY: s\nHERO: Nell\n\n${pagesText(12, (i) => `PAGE ${i}`).replace('PAGE 1\n', 'PAGE 1\n*Ping. Ping.* The drops fell, **thump**, and *on. ')}`,
     { first: false },
