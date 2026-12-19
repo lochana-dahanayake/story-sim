@@ -495,6 +495,35 @@ past one request's budget, so a chapter is usually two requests. Lite wrote
 a plan that passed in 10s — whether the plates step should try Lite earlier
 is a judgement on plan quality, not yet made.
 
+**Decided 2026-12-19 — cap thinking, hedge slow models; Lite stays last.**
+Benchmarked with the real prompts and validator, rule `Gravity is half as strong`:
+
+| Step | Model, thinking | Result |
+|---|---|---|
+| Story | 3.6-flash, default | no answer in 300s (twice); busy once |
+| Story | 3.6-flash, medium | 89s, 84s (second rule) — good |
+| Story | 3-flash-preview, medium | 41s — clearest voice; busy on 2 other tries |
+| Story | 3.8-flash, low | 73s — good, long pages; slow to serve |
+| Story | 3.5-flash, medium | busy; silent 240s |
+| Plan | 3.6-flash, low | 54s, 0 violations, 0 repairs (230s on a later run) |
+| Plan | 3.5-flash-lite, low | 8s, passes — but hero "carrying nothing" while the story is about carrying a box; the box dropped from the pictures |
+
+Lite's plan loses story detail, so it stays last resort. Thinking is capped
+(`medium` story, `low` plan); a silent model gets the next one asked
+alongside it after 100s (story) / 75s (plan); `3-flash-preview` and
+`3.5-flash` joined the fallbacks.
+
+Then, end to end in the app, rule `house cats are as big as elephants`: one
+request, 4.1 min, 13 of 13 plates. Both hedges fired. The plan from
+3-flash-preview was rejected only for rule 8 — its close-ups of people had
+been widened to medium, leaving two shot types — and the retry, out of time
+for the Flash models, fell to Lite. Rule 8 is now repaired after the
+widening. The plates showed an ordinary-sized cat, and on one page an
+elephant: Lite's plan had no visual law, and the entity read "the size of an
+elephant". The brief now says size is shown against things in the same frame
+and never by naming a creature; re-planned on 3.6-flash, three of three
+plates drew the cat taller than a grown man and as tall as a garage door.
+
 ## Out of scope for v1
 
 Sharing and hosted galleries. JSON export is in; nothing else is.

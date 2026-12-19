@@ -18,6 +18,8 @@ backend database, no accounts, no login.
 
 `npm run check:fixture` — the fixture chapter against every validation rule,
 prompt assembly, and the page 0 layout maths.
+`npm run check:gemini` — the model walk (hand-over, hedge, cancel, last resort)
+against a fake fetch, at zero request cost.
 `npm run check:queue` — every render-pool path (halt, retry, refusal,
 concurrency, resume) against a fake transport, at zero neuron cost.
 `npx tsx scripts/check-live.ts <chapter.json>` — a captured chapter through the
@@ -178,6 +180,20 @@ first every time and wrote every story, and its stories ignored the rule; and a 
 step 2 failed: it rides back to the client as `draft` and is resent on retry.
 Quick same-model retries once burned a day's allowance in an afternoon of
 tests that read as "always overloaded".
+
+**Time, not the allowance, is what fails a book — so cap thinking and hedge.**
+On the free tier any one model fails about half the time, busy or silent for
+minutes (2026-12-19: 11 long requests, at least one model answered every
+round). At its default thinking gemini-3.6-flash never answered a story in five
+minutes, twice. Thinking is capped per step (`medium` story, `low` plan — same
+quality, 54s plan instead of 177s), and a model still silent after the step's
+hedge time gets the next model asked alongside it; first answer wins, the rest
+are cancelled. Pictures cap the app near four books a day, so the extra
+requests are affordable. `npm run check:gemini` covers every path.
+
+**Size is shown, never stated.** Flux draws "a cat the size of an elephant" as
+an elephant, or as a cat. A changed size reaches the picture only against
+something familiar in the same frame ("its back rises above the fence").
 
 **Gemini rejects `minItems` and `maxItems`.** Array bounds cannot go in
 `responseSchema` at all — they live in the prompt and in `lib/validate.ts`.
