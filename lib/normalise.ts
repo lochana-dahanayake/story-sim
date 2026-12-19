@@ -1,4 +1,4 @@
-import { repairBookkeeping, type RepairContext } from './repair';
+import { repairBookkeeping, repairShotVariety, type RepairContext } from './repair';
 import { wholeWords } from './words';
 import {
   EXPLICIT_PEOPLE_PATTERN,
@@ -128,7 +128,7 @@ export function normaliseChapter(
 
   const droppedPeople: NormaliseReport['droppedPeople'] = [];
 
-  const pages = chapter.pages.map((page) => {
+  const widened = chapter.pages.map((page) => {
     const { cleaned, tokens } = stripStyleVocabulary(page.imagePrompt);
     if (tokens.length > 0) strippedTokens.push({ pageIndex: page.index, tokens });
     const handsUp = TIGHT_SHOTS.has(page.shotType) && hasSomebody(page, cleaned);
@@ -154,6 +154,8 @@ export function normaliseChapter(
     );
     return { ...page, imagePrompt: cleaned, entityRefs, ...(handsUp ? { shotType: 'medium' as const } : {}) };
   });
+
+  const pages = repairShotVariety(widened, (what) => repairs.push(what));
 
   let worldTitle = chapter.worldTitle?.trim();
   let appliedTitleFallback = false;

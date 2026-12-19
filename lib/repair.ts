@@ -1,6 +1,7 @@
 import {
   ARC_MOVEMENTS,
   CANON_CAPS,
+  MIN_DISTINCT_SHOT_TYPES,
   EFFECT_MAX_WORDS,
   MOVEMENT_LABEL_MAX_WORDS,
   PROMPT_LIMITS,
@@ -9,6 +10,7 @@ import {
   type Effect,
   type Movement,
   type Ref,
+  type ShotType,
   type WorldCanon,
 } from './types';
 
@@ -132,6 +134,36 @@ export function repairBookkeeping(
     },
     repairs,
   };
+}
+
+/**
+ * Rule 8: too few kinds of framing. Live (2026-12-19) a good plan was rejected
+ * for using two — its close-ups of people had just been widened to medium —
+ * and the retry, out of time for the better models, fell to Lite. Runs after
+ * that widening (lib/normalise.ts), which is what most often shrinks the
+ * count. Widens the opening first — the brief asks for wide on arrivals and
+ * endings — then the ending, then the middle; never takes away a page that is
+ * the last of its shot type, so variety only grows.
+ */
+export function repairShotVariety<P extends { index: number; shotType: ShotType }>(
+  pages: P[],
+  note: (what: string) => void,
+): P[] {
+  const out = [...pages];
+  const n = out.length;
+  const distinct = () => new Set(out.map((p) => p.shotType)).size;
+  if (n === 0 || distinct() >= MIN_DISTINCT_SHOT_TYPES) return out;
+  const slots = [0, n - 1, Math.floor(n / 2)].filter((i, k, all) => all.indexOf(i) === k);
+  for (const shot of ['wide', 'aerial'] as const) {
+    if (distinct() >= MIN_DISTINCT_SHOT_TYPES) break;
+    if (out.some((p) => p.shotType === shot)) continue;
+    const i = slots.find((s) => out.filter((p) => p.shotType === out[s].shotType).length > 1);
+    if (i === undefined) break;
+    note(`page ${out[i].index}: shotType ${out[i].shotType} → ${shot} (rule 8)`);
+    out[i] = { ...out[i], shotType: shot };
+    slots.splice(slots.indexOf(i), 1);
+  }
+  return out;
 }
 
 /**
