@@ -490,6 +490,9 @@ ${styleBible}`);
      the little sister, the tower, the boat, the kitchen. visualDescription at most ${PROMPT_LIMITS.entityDescription} characters,
      concrete enough to draw the same way twice. It must agree with visualLaws and use no
      neverDrawn word.
+       A size the rules change is given against everyday things, never by naming another
+       creature: "a house cat taller than a house", never "a cat the size of an elephant" —
+       the illustrator draws the elephant.
        EVERY character other than the hero who is in two or more pictures is a namedEntity
        of type "person" — otherwise the illustrator dresses them differently on every
        page. Their visualDescription works like the hero's look: START with their age ("a
@@ -573,6 +576,12 @@ ${
           doing detailed work, no close-ups of hands at all. Machines with many thin parts —
           bicycles, chains, gears, engines — are shown whole and from a few steps back,
           never in close-up. One main thing happening, against a simple background.
+       i. SIZE is shown, never stated. Anything the rules make bigger or smaller is drawn
+          at its everyday size unless the picture sets it against something familiar in
+          the SAME frame, so whenever such a thing is in the picture, give the comparison
+          the eye needs: "the cat's back rises above the garage roof", "the girl reaches
+          only to its front paw". Never name a creature or thing only to compare with it —
+          "as big as an elephant" puts an elephant in the picture.
    - altText: one sentence describing the picture for a screen reader.`);
 
   sections.push(`${first ? '8' : '7'}. diagramHints — palette: 3 to 5 hex colours ${first ? 'from your styleBible' : 'from the styleBible'}; motif: at most 8 words naming
