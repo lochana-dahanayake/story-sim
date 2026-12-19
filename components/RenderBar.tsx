@@ -63,7 +63,7 @@ export default function RenderBar(props: Props) {
       <Strip>
         <p className="text-[0.98rem] text-[var(--dim)]">
           {pending === total
-            ? 'This book has no pictures yet.'
+            ? 'This story has no pictures yet.'
             : `${pending} page${pending === 1 ? '' : 's'} still need${pending === 1 ? 's' : ''} a picture.`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
@@ -93,7 +93,7 @@ export default function RenderBar(props: Props) {
     <Strip>
       <p className="text-[0.98rem] text-[var(--dimmer)]">
         {refused > 0
-          ? `${refused} picture${refused === 1 ? '' : 's'} couldn’t be drawn. The rest of the book is fine.`
+          ? `${refused} picture${refused === 1 ? '' : 's'} couldn’t be drawn. The rest of the story is fine.`
           : `All ${ready} pictures drawn.`}
       </p>
       {props.devTools && props.hasArtwork && (
@@ -138,7 +138,7 @@ function HaltStrip({
             ? 'The problem is on our side, not with your story. Trying again may not help until it is fixed.'
             : halt.kind === 'config'
               ? 'Whoever runs this app needs to add its picture settings.'
-              : 'Your book is saved. This is usually temporary.'}
+              : 'Your story is saved. This is usually temporary.'}
         </p>
         {halt.message && (
           <details className="mt-1 text-[var(--dimmer)]">
@@ -188,7 +188,7 @@ function QuotaStrip({
         </p>
         {!window?.ready && (
           <p className="mt-0.5 text-[0.95rem] text-[var(--dim)]">
-            Your book is saved. More pictures can be drawn
+            Your story is saved. More pictures can be drawn
             {window
               ? ` after ${formatLocalTime(window.resetAt)} (in ${formatDuration(window.msRemaining)})`
               : ' tomorrow'}

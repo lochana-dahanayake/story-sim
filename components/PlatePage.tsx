@@ -129,7 +129,7 @@ function PlateAbsence({ status, onRetry }: { status: StoredImage['status']; onRe
         />
         <p className="text-[1.05rem] text-[var(--dim)]">No picture for this page</p>
         <p className="max-w-xs text-[0.95rem] leading-relaxed text-[var(--dimmer)]">
-          The drawing service wouldn’t draw this one. The rest of the book is fine.
+          The drawing service wouldn’t draw this one. The rest of the story is fine.
         </p>
         {onRetry && (
           // Above the text band, which covers the lower third on wide screens.

@@ -171,7 +171,7 @@ function TopAction({ progress, unit }: { progress: MotionValue<number>; unit: nu
         href="/library"
         className="btn bg-[var(--ink)]"
       >
-        Make a book →
+        Make a story →
       </a>
     </motion.div>
   );

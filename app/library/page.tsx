@@ -82,7 +82,7 @@ export default function Home() {
     openWorldIdRef.current = openWorldId;
     if (openWorldId) {
       refreshOpenWorld(openWorldId).catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : 'Could not open this book.');
+        setError(cause instanceof Error ? cause.message : 'Could not open this story.');
       });
     }
   }, [openWorldId, refreshOpenWorld]);
@@ -166,9 +166,9 @@ export default function Home() {
   if (error) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6">
-        <h1 className="display mb-3 text-2xl text-[var(--text)]">Your books couldn’t be opened</h1>
+        <h1 className="display mb-3 text-2xl text-[var(--text)]">Your stories couldn’t be opened</h1>
         <p className="text-[1.05rem] leading-relaxed text-[var(--dim)]">
-          Story-sim keeps your books inside this browser, and it couldn’t read them. Private or
+          Story-sim keeps your stories inside this browser, and it couldn’t read them. Private or
           incognito windows sometimes block this — try a normal window, or reload the page.
         </p>
         <details className="mt-5 text-[var(--dimmer)]">
@@ -182,7 +182,7 @@ export default function Home() {
   if (!loaded) {
     return (
       <main className="flex min-h-dvh items-center justify-center">
-        <p className="text-[1.05rem] text-[var(--dimmer)]">Opening your books…</p>
+        <p className="text-[1.05rem] text-[var(--dimmer)]">Opening your stories…</p>
       </main>
     );
   }

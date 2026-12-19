@@ -222,7 +222,7 @@ async function writeStory(
     response: NextResponse.json(
       {
         error: 'invalid_story',
-        message: 'The story came back in a shape the book could not use, twice.',
+        message: 'The story came back in a shape the app could not use, twice.',
         violations: problems,
         raw: lastRaw,
       },

@@ -20,7 +20,7 @@ interface Props {
  */
 export default function IndexRail({ spreads, current, onSelect }: Props) {
   return (
-    <nav aria-label="Book index" className="flex items-end gap-[3px]">
+    <nav aria-label="Story index" className="flex items-end gap-[3px]">
       {spreads.map((spread, index) => {
         const active = index === current;
         const newChapter = index > 0 && spreads[index - 1].chapter.id !== spread.chapter.id;

@@ -27,7 +27,7 @@ interface Props {
 const STEPS = [
   'Type a “what if”.',
   'Story-sim writes a short story set in that world and draws a picture for every page.',
-  'Read it like a book, one page at a time.',
+  'Read it one page at a time.',
 ];
 
 const INLINE_LINK =
@@ -106,22 +106,22 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
         <p className="mt-5 text-[1rem] text-[var(--dim)]">
           Not sure yet?{' '}
           <button type="button" onClick={onSeedFixture} className="btn-quiet">
-            Read an example book first
+            Read an example story first
           </button>
         </p>
       )}
 
       <section className="mt-16" aria-labelledby="your-worlds">
         <h2 id="your-worlds" className="display mb-2 text-2xl text-[var(--text)]">
-          Your books
+          Your stories
         </h2>
         <p className="mb-6 text-[0.98rem] leading-relaxed text-[var(--dimmer)]">
-          Each book is a world you can keep adding chapters to.
+          Each story is a world you can keep adding chapters to.
         </p>
 
         {worlds.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-[var(--hair)] px-6 py-10 text-center text-[1.02rem] leading-relaxed text-[var(--dim)]">
-            Nothing here yet. The books you make will appear here.
+            Nothing here yet. The stories you make will appear here.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -157,7 +157,7 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
                         Delete “{world.title}”? This can’t be undone.
                       </p>
                       <button type="button" onClick={() => remove(world.id)} className="btn btn-danger">
-                        Delete book
+                        Delete story
                       </button>
                       <button type="button" onClick={() => setConfirming(null)} className="btn">
                         Keep it
@@ -195,13 +195,13 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
 
       <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hair)] pt-6">
         <p className="max-w-md text-[0.95rem] leading-relaxed text-[var(--dimmer)]">
-          Your books are saved in this browser only — no account needed. Clearing your browser
+          Your stories are saved in this browser only — no account needed. Clearing your browser
           data will erase them.
         </p>
         {worlds.length > 0 &&
           (confirming === 'all' ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-[0.95rem] text-[var(--text)]">Delete every book?</p>
+              <p className="text-[0.95rem] text-[var(--text)]">Delete every story?</p>
               <button type="button" onClick={removeAll} className="btn btn-danger">
                 Delete all
               </button>
@@ -215,7 +215,7 @@ export default function Library({ worlds, onOpen, onChanged, onSeedFixture, onCr
               onClick={() => setConfirming('all')}
               className="btn-quiet text-[0.95rem]"
             >
-              Delete all books
+              Delete all stories
             </button>
           ))}
       </footer>

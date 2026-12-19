@@ -35,7 +35,7 @@ function Body({ children, className = '' }: { children: React.ReactNode; classNa
 }
 
 /** The primary action. The only saturated fill on the whole page. */
-function Open({ children = 'Make a book' }: { children?: React.ReactNode }) {
+function Open({ children = 'Make a story' }: { children?: React.ReactNode }) {
   return (
     <Link href="/library" className="btn-primary px-6 text-[1.05rem] active:translate-y-px">
       {children}
@@ -47,7 +47,7 @@ function Open({ children = 'Make a book' }: { children?: React.ReactNode }) {
 function ReadFixture() {
   return (
     <Link href="/library?read=long-fall" className="btn-quiet text-[1.02rem]">
-      Read an example book first
+      Read an example story first
     </Link>
   );
 }
@@ -56,7 +56,7 @@ function ReadFixture() {
 function Provenance({ className = '' }: { className?: string }) {
   return (
     <p className={`note max-w-[46ch] ${className}`}>
-      The pictures and words on this page are examples made to show what a book looks like. They
+      The pictures and words on this page are examples made to show what a story looks like. They
       were not produced by the app.
     </p>
   );
@@ -171,7 +171,7 @@ function TheRule() {
           ))}
         </ul>
         <p className="note mt-4 max-w-[104ch]">
-          First it tells you what it understood. Say yes, and it writes the book and draws every
+          First it tells you what it understood. Say yes, and it writes the story and draws every
           picture in one go — there is nothing else to set up.
         </p>
       </div>
@@ -323,7 +323,7 @@ function Derivation() {
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
         <Head>Every change has a reason.</Head>
         <Body className="max-w-[44ch] flex-1 basis-[30ch]">
-          Behind each book is a map of what the change caused, and what that caused in turn. Every
+          Behind each story is a map of what the change caused, and what that caused in turn. Every
           page points to the part of the map it shows, so from any page you can see why the world
           is the way it is.
         </Body>
@@ -362,7 +362,7 @@ function OneWorld() {
         <Head>Twelve pictures, one world.</Head>
         <Body className="max-w-[46ch] flex-1 basis-[30ch]">
           Each picture is drawn separately, by a program that can’t see the others. What keeps them
-          looking like one book is a short description of the drawing style, written once in the
+          looking like one story is a short description of the drawing style, written once in the
           first chapter and reused, word for word, for every picture after.
         </Body>
       </div>
@@ -420,7 +420,7 @@ function ABook() {
       <div className="mt-7 grid min-h-0 flex-1 grid-cols-1 gap-9 lg:grid-cols-[1.05fr_1fr]">
         <div className="flex flex-col justify-between">
           <Body>
-            So every book follows one hero: someone who wants something, runs into trouble that
+            So every story follows one hero: someone who wants something, runs into trouble that
             only exists because of the change, and reaches an ending that answers the beginning.
             The story picks its own pace — a change that lasts a day and one that reshapes
             generations shouldn’t move the same way.
@@ -537,7 +537,7 @@ const FACTS = [
       'It runs only on free services. There is nothing to pay for, no paid version, and nothing to sign up for.',
   },
   {
-    term: `About ${BOOKS_PER_DAY} books a day, shared`,
+    term: `About ${BOOKS_PER_DAY} stories a day, shared`,
     detail:
       'Drawing pictures uses a free daily allowance shared by everyone using Story-sim. It refills every day.',
   },
@@ -546,15 +546,15 @@ const FACTS = [
     detail: 'It tells you when more pictures can be drawn, and keeps every picture already finished.',
   },
   {
-    term: 'Your books stay in your browser',
-    detail: 'Nothing is uploaded. Clear your browser data and your books go with it.',
+    term: 'Your stories stay in your browser',
+    detail: 'Nothing is uploaded. Clear your browser data and your stories go with it.',
   },
 ];
 
 function Close() {
   return (
     <Sheet>
-      <Head>What it costs, and where your books live.</Head>
+      <Head>What it costs, and where your stories live.</Head>
 
       <dl className="mt-6 grid min-h-0 flex-1 content-start gap-x-12 gap-y-5 sm:grid-cols-2">
         {FACTS.map((fact) => (
@@ -571,7 +571,7 @@ function Close() {
 
       <div className="mt-auto flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-5">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-          <Open>Make a book</Open>
+          <Open>Make a story</Open>
           <ReadFixture />
         </div>
         <Provenance />
@@ -587,7 +587,7 @@ export const LEAVES: LeafSpec[] = [
     id: 'cover',
     tab: 'cover',
     front: <Cover />,
-    back: <Back cite="the long fall · chapter 1" note="One change in. An illustrated book of the world that results, out." />,
+    back: <Back cite="the long fall · chapter 1" note="One change in. An illustrated story of the world that results, out." />,
   },
   {
     id: 'rule',
@@ -623,6 +623,6 @@ export const LEAVES: LeafSpec[] = [
     id: 'close',
     tab: 'the small print',
     front: <Close />,
-    back: <Back cite="the small print" note="Your books live only in this browser." />,
+    back: <Back cite="the small print" note="Your stories live only in this browser." />,
   },
 ];

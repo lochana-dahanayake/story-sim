@@ -295,7 +295,7 @@ export default function Reader({
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--hair)] px-4 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <button type="button" onClick={onClose} className="btn-quiet shrink-0 no-underline hover:underline">
-            ← Your books
+            ← Your stories
           </button>
           <h1 className="display truncate text-xl text-[var(--text)]">{world.title}</h1>
         </div>

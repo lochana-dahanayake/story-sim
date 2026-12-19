@@ -201,8 +201,8 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
     } catch (cause) {
       setPhase({
         kind: 'failed',
-        title: 'Your book couldn’t be saved',
-        help: 'Something went wrong while finishing your book. Try again in a moment.',
+        title: 'Your story couldn’t be saved',
+        help: 'Something went wrong while finishing your story. Try again in a moment.',
         message: cause instanceof Error ? cause.message : 'Unknown error.',
       });
     }
@@ -242,12 +242,12 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
               ? 'Telling your story…'
               : appending
                 ? 'Writing the next chapter…'
-                : 'Writing your book…'}
+                : 'Writing your story…'}
         </Status>
         <p className="display mb-4 text-2xl text-[var(--text)]">{phase.rule}</p>
         {waiting ? (
           <p className="text-[1rem] leading-relaxed text-[var(--dim)]">
-            Lots of people are making books right now. Trying again in {phase.secondsLeft} seconds.
+            Lots of people are making stories right now. Trying again in {phase.secondsLeft} seconds.
           </p>
         ) : (
           <>
@@ -278,14 +278,14 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
         </p>
         <p className="mb-6 max-w-xl text-[1rem] leading-relaxed text-[var(--dim)]">
           {phase.mode === 'story'
-            ? `You’ll get a ${PAGES.min}–${PAGES.max} page picture book of what happens next.`
+            ? `You’ll get a ${PAGES.min}–${PAGES.max} page illustrated story of what happens next.`
             : appending
               ? `You’ll get chapter ${target.chapterNumber}: a new ${PAGES.min}–${PAGES.max} page story in this same world, drawn in the same style.`
-              : `You’ll get a ${PAGES.min}–${PAGES.max} page picture book set in a world where this is true.`}
+              : `You’ll get a ${PAGES.min}–${PAGES.max} page illustrated story set in a world where this is true.`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => generate(phase.rule, phase.mode)} className="btn-primary">
-            {appending ? `Yes, write chapter ${target.chapterNumber}` : 'Yes, make my book'}
+            {appending ? `Yes, write chapter ${target.chapterNumber}` : 'Yes, make my story'}
           </button>
           <button type="button" onClick={reset} className="btn">
             Change it
@@ -295,7 +295,7 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
             it is the last point before the day's shared allowance is spent. */}
         <p className="mt-5 max-w-xl text-[0.95rem] leading-relaxed text-[var(--dimmer)]">
           Free to make. The pictures come from a shared daily allowance of about {BOOKS_PER_DAY}{' '}
-          books for everyone, and this uses one of today’s.
+          stories for everyone, and this uses one of today’s.
         </p>
       </Panel>
     );
@@ -375,7 +375,7 @@ export default function RuleComposer({ target, onDone, onCancel }: Props) {
       <p className="mb-5 max-w-xl text-[1rem] leading-relaxed text-[var(--dim)]">
         {appending
           ? 'Add one more change. The new chapter keeps everything that has happened so far, and the same drawing style.'
-          : 'Change one thing about how the world works, and get an illustrated picture book about life there.'}
+          : 'Change one thing about how the world works, and get an illustrated story about life there.'}
       </p>
       <input
         id="rule"
@@ -520,7 +520,7 @@ async function readBody(response: Response): Promise<Record<string, unknown>> {
 function describeFailure(body: Record<string, unknown>): Extract<Phase, { kind: 'failed' }> {
   const plain: Record<string, { title: string; help: string }> = {
     quota_exhausted: {
-      title: 'No more free books today',
+      title: 'No more free stories today',
       help: 'Today’s shared free allowance has been used up. It refills every day, so please come back tomorrow.',
     },
     rate_limit: {
@@ -537,7 +537,7 @@ function describeFailure(body: Record<string, unknown>): Extract<Phase, { kind: 
     },
     config: {
       title: 'Story-sim isn’t set up yet',
-      help: 'The app is missing its settings, so it can’t make books right now. Whoever runs it needs to fix this.',
+      help: 'The app is missing its settings, so it can’t make stories right now. Whoever runs it needs to fix this.',
     },
     timeout: {
       title: 'That took too long',
@@ -551,7 +551,7 @@ function describeFailure(body: Record<string, unknown>): Extract<Phase, { kind: 
   const error = String(body.error ?? 'upstream');
   const known = plain[error] ?? {
     title: 'Something went wrong',
-    help: 'Your book couldn’t be finished this time. This is usually temporary, so try again.',
+    help: 'Your story couldn’t be finished this time. This is usually temporary, so try again.',
   };
   return {
     kind: 'failed',
