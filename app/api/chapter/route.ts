@@ -33,12 +33,25 @@ export const maxDuration = 300;
  */
 const DEADLINE_MARGIN_MS = 20_000;
 /**
- * Time the picture plan needs to stand a fair chance. Live, gemini-3.6-flash
- * took 147s on the story and did not finish the plan in the 88s left, so
- * that call was spent for nothing. Below this, the story goes straight back
- * as a draft and the client sends it again at once with a full budget.
+ * Time the picture plan needs to stand a fair chance: its hedge, plus a
+ * second model's answer. At full thinking gemini-3.6-flash once took 147s on
+ * the story and did not finish the plan in the 88s left, so that call was
+ * spent for nothing. Below this, the story goes straight back as a draft and
+ * the client sends it again at once with a full budget.
  */
-const PLATES_MIN_BUDGET_MS = 150_000;
+const PLATES_MIN_BUDGET_MS = 120_000;
+
+/**
+ * Measured 2026-12-19 on the free tier, thinking capped: the story took 84–89s
+ * on gemini-3.6-flash at `medium`, the picture plan 54s at `low`, both as good
+ * as at full thinking. A model still silent well past that is usually one
+ * that will not answer for minutes, so the next model is asked alongside it.
+ * See lib/gemini.ts.
+ */
+const STORY_THINKING = 'medium';
+const STORY_HEDGE_MS = 100_000;
+const PLATES_THINKING = 'low';
+const PLATES_HEDGE_MS = 75_000;
 
 const STORY_MAX_OUTPUT_TOKENS = 16_384;
 const PLATES_MAX_OUTPUT_TOKENS = 32_768;
@@ -183,7 +196,8 @@ async function writeStory(
       lastResort: config.lastResortModels,
       prompt: buildStoryPrompt({ ...input, problems: attempt === 1 ? undefined : problems }),
       maxOutputTokens: STORY_MAX_OUTPUT_TOKENS,
-      thinking: true,
+      thinking: STORY_THINKING,
+      hedgeAfterMs: STORY_HEDGE_MS,
       deadline,
     });
 
@@ -278,7 +292,8 @@ async function buildPlates(
       prompt: buildPlatesPrompt({ ...input, story, violations: attempt === 1 ? undefined : lastViolations }),
       schema,
       maxOutputTokens: PLATES_MAX_OUTPUT_TOKENS,
-      thinking: true,
+      thinking: PLATES_THINKING,
+      hedgeAfterMs: PLATES_HEDGE_MS,
       deadline,
     });
 

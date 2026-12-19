@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     prompt: buildPreflightPrompt(parsedRequest.data.input),
     schema: preflightSchemaForGemini,
     maxOutputTokens: 300,
-    thinking: false,
+    thinking: 'off',
     // Answer before the 60s platform limit cuts the function off.
     deadline: Date.now() + (maxDuration - 10) * 1000,
   });

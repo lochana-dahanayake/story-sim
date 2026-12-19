@@ -41,8 +41,23 @@ interface CallOptions {
   lastResort?: readonly string[];
   prompt: string;
   maxOutputTokens: number;
-  /** Off for the pre-flight classifier, on for chapter reasoning. */
-  thinking: boolean;
+  /**
+   * How hard the model thinks before answering. `high` is the model's own
+   * unbounded default, and it is what made a chapter slow: on a busy morning
+   * (2026-12-19) gemini-3.6-flash at its default thought past five minutes and
+   * never answered, twice; at `medium` it wrote the same quality of story in
+   * 84–89s, and the picture plan at `low` took 54s instead of 177s and passed
+   * every rule. Off for the pre-flight classifier.
+   */
+  thinking: ThinkingLevel;
+  /**
+   * When the model being waited on has not answered by now, the next model in
+   * the list starts alongside it and the first answer wins. A model on the free
+   * tier fails about half the time — busy, or silent for minutes — and asking
+   * strictly one after another turned each silent one into minutes of waiting.
+   * Omit to ask one model at a time.
+   */
+  hedgeAfterMs?: number;
   /**
    * Epoch ms by which this call must have given up. The route's platform
    * limit (300s on Vercel) kills the function outright, and a killed function
@@ -82,14 +97,19 @@ export async function generateJson(options: JsonCallOptions): Promise<GeminiResu
   }
 }
 
+export type ThinkingLevel = 'off' | 'low' | 'medium' | 'high';
+
 /**
- * "No thinking" is spelled differently per generation. Gemini 2.5 takes
- * `thinkingBudget: 0`; gemini-3.5-flash-lite rejects that with a bare
- * "invalid argument" and wants `thinkingLevel` instead, which every 3.x model
- * accepts. "minimal" measured 0 thinking tokens and ~1s on 3.5-flash-lite.
+ * Thinking is spelled differently per generation. Gemini 2.5 takes a token
+ * `thinkingBudget`; gemini-3.5-flash-lite rejects `thinkingBudget: 0` with a
+ * bare "invalid argument" and wants `thinkingLevel` instead, which every 3.x
+ * model accepts. "minimal" measured 0 thinking tokens and ~1s on
+ * 3.5-flash-lite. `high` sends nothing: it is the model's own default.
  */
-function thinkingOff(model: string) {
-  return /^gemini-[3-9]/.test(model) ? { thinkingLevel: 'minimal' } : { thinkingBudget: 0 };
+function thinkingConfig(model: string, level: ThinkingLevel) {
+  if (level === 'high') return undefined;
+  if (/^gemini-[3-9]/.test(model)) return { thinkingLevel: level === 'off' ? 'minimal' : level };
+  return { thinkingBudget: level === 'off' ? 0 : level === 'low' ? 1024 : 4096 };
 }
 
 type CallResult =
@@ -147,17 +167,29 @@ const handsOver = (failure: GeminiFailure) =>
   failure.kind === 'rate_limit' ||
   failure.kind === 'quota_exhausted';
 
-/**
- * Walks the models in order; the first answer wins. Models that were only busy
- * get one more pass after a pause. Models out of allowance are done for the
- * day and are not tried again. Last-resort models are tried once each, at the
- * very end.
- */
-async function call(options: CallOptions, schema: unknown): Promise<CallResult> {
-  let pending = [...options.models];
-  const failures: GeminiFailure[] = [];
+/** Never more than this many requests in flight for one call. */
+const MAX_IN_FLIGHT = 3;
 
-  const lastResort = options.lastResort ?? [];
+/**
+ * Asks the models in order; the first answer wins and the rest are cancelled.
+ * A model that fails hands over at once. A model that is merely slow gets
+ * company after `hedgeAfterMs`: the next model starts alongside it. Models that
+ * were only busy get one more try after a pause. Models out of allowance are
+ * done for the day. Last-resort models start only once every main model has
+ * finished failing — or the main models' share of the deadline has run out.
+ */
+function call(options: CallOptions, schema: unknown): Promise<CallResult> {
+  const queue = [...options.models];
+  const lastResort = [...(options.lastResort ?? [])];
+  const retryBusy: string[] = [];
+  const retried = new Set<string>();
+  const failures: GeminiFailure[] = [];
+  const controllers = new Set<AbortController>();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+  let inFlight = 0;
+  let settled = false;
+
   // The main models stop short of the deadline so the last resort still gets
   // its turn; without a last resort they may use all of it.
   const mainDeadline =
@@ -165,41 +197,88 @@ async function call(options: CallOptions, schema: unknown): Promise<CallResult> 
       ? options.deadline - LAST_RESORT_RESERVE_MS
       : options.deadline;
 
-  const attempt = async (model: string, deadline = options.deadline): Promise<CallResult | undefined> => {
-    if (remaining(deadline) < MIN_ATTEMPT_MS) {
-      failures.push(outOfTime());
-      return undefined;
-    }
-    const started = Date.now();
-    const result = await callModel({ ...options, deadline }, model, schema);
-    const seconds = Math.round((Date.now() - started) / 1000);
-    if (result.ok) console.info(`[gemini] ${model}: answered in ${seconds}s`);
-    if (result.ok || !handsOver(result.failure)) return result;
-    console.warn(`[gemini] ${model}: ${describe(result.failure)} after ${seconds}s — trying the next model`);
-    failures.push(result.failure);
-    return undefined;
-  };
+  return new Promise<CallResult>((resolve) => {
+    const finish = (result: CallResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedgeTimer);
+      for (const timer of timers) clearTimeout(timer);
+      for (const controller of controllers) controller.abort();
+      resolve(result);
+    };
 
-  for (let pass = 0; pass < 2 && pending.length > 0; pass++) {
-    if (pass > 0) {
-      if (remaining(mainDeadline) < BUSY_PAUSE_MS + MIN_ATTEMPT_MS) break;
-      await new Promise((resolve) => setTimeout(resolve, BUSY_PAUSE_MS));
-    }
-    const busy: string[] = [];
-    for (const model of pending) {
-      const result = await attempt(model, mainDeadline);
-      if (result) return result;
-      if (isBusy(failures.at(-1)!)) busy.push(model);
-    }
-    pending = busy;
-  }
+    const later = (ms: number, run: () => void) => {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (!settled) run();
+      }, ms);
+      timers.add(timer);
+    };
 
-  for (const model of lastResort) {
-    const result = await attempt(model);
-    if (result) return result;
-  }
+    /** Starts one model. False when there is not enough time left to bother. */
+    const launch = (model: string, deadline: number | undefined): boolean => {
+      if (remaining(deadline) < MIN_ATTEMPT_MS) {
+        failures.push(outOfTime());
+        return false;
+      }
+      const controller = new AbortController();
+      controllers.add(controller);
+      inFlight++;
+      const started = Date.now();
+      void callModel({ ...options, deadline }, model, schema, controller.signal).then((result) => {
+        controllers.delete(controller);
+        inFlight--;
+        if (settled) return;
+        const seconds = Math.round((Date.now() - started) / 1000);
+        if (result.ok) console.info(`[gemini] ${model}: answered in ${seconds}s`);
+        if (result.ok || !handsOver(result.failure)) return finish(result);
+        console.warn(`[gemini] ${model}: ${describe(result.failure)} after ${seconds}s — trying the next model`);
+        failures.push(result.failure);
+        if (isBusy(result.failure) && !retried.has(model)) retryBusy.push(model);
+        next();
+      });
+      armHedge();
+      return true;
+    };
 
-  return { ok: false, failure: failures.length > 0 ? mostUseful(failures) : outOfTime() };
+    const armHedge = () => {
+      clearTimeout(hedgeTimer);
+      if (options.hedgeAfterMs === undefined || queue.length === 0) return;
+      hedgeTimer = setTimeout(() => {
+        if (settled || inFlight >= MAX_IN_FLIGHT) return;
+        while (queue.length > 0) {
+          const model = queue.shift()!;
+          if (launch(model, mainDeadline)) {
+            console.info(`[gemini] no answer after ${Math.round(options.hedgeAfterMs! / 1000)}s — asking ${model} too`);
+            return;
+          }
+        }
+      }, options.hedgeAfterMs);
+    };
+
+    /** Called whenever an attempt fails: decides what, if anything, to start. */
+    const next = () => {
+      if (settled) return;
+      while (queue.length > 0) {
+        if (launch(queue.shift()!, mainDeadline)) return;
+      }
+      if (retryBusy.length > 0 && remaining(mainDeadline) >= BUSY_PAUSE_MS + MIN_ATTEMPT_MS) {
+        const model = retryBusy.shift()!;
+        retried.add(model);
+        later(BUSY_PAUSE_MS, () => {
+          if (!launch(model, mainDeadline)) next();
+        });
+        return;
+      }
+      if (inFlight > 0 || timers.size > 0) return;
+      while (lastResort.length > 0) {
+        if (launch(lastResort.shift()!, options.deadline)) return;
+      }
+      finish({ ok: false, failure: failures.length > 0 ? mostUseful(failures) : outOfTime() });
+    };
+
+    next();
+  });
 }
 
 /**
@@ -238,9 +317,13 @@ async function callModel(
   { apiKey, prompt, maxOutputTokens, thinking, deadline }: CallOptions,
   model: string,
   schema: unknown,
+  /** Aborted when another model has already answered. */
+  cancel?: AbortSignal,
 ): Promise<CallResult> {
   const timeoutMs = Math.min(MODEL_TIMEOUT_MS, Math.max(1, remaining(deadline)));
-  const signal = AbortSignal.timeout(timeoutMs);
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = cancel ? AbortSignal.any([timeout, cancel]) : timeout;
+  const thinkingSettings = thinkingConfig(model, thinking);
   const timedOut = (): CallResult => ({
     ok: false,
     failure: { kind: 'http', status: TIMED_OUT, message: `${model} did not answer within ${Math.round(timeoutMs / 1000)}s.` },
@@ -256,7 +339,7 @@ async function callModel(
         generationConfig: {
           ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}),
           maxOutputTokens,
-          ...(thinking ? {} : { thinkingConfig: thinkingOff(model) }),
+          ...(thinkingSettings ? { thinkingConfig: thinkingSettings } : {}),
         },
       }),
       signal,

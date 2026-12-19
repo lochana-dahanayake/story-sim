@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check:fixture": "tsx scripts/check-fixture.ts",
-    "check:queue": "tsx scripts/check-queue.ts"
+    "check:queue": "tsx scripts/check-queue.ts",
+    "check:gemini": "tsx scripts/check-gemini.ts"
   },
   "dependencies": {
     "motion": "^13.1.1",
