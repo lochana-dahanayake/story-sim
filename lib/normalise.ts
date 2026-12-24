@@ -71,6 +71,47 @@ const OTHER_PERSON_PATTERN = new RegExp(
   'iu',
 );
 
+type Build = { female: boolean; adult: boolean };
+
+/** Who a costume description draws, from its opening noun: "A girl of five", "a woman of about forty". */
+function buildOf(description: string): Build | undefined {
+  const noun = /\b(girl|boy|woman|lady|man|gentleman)\b/i.exec(description)?.[1].toLowerCase();
+  if (!noun) return undefined;
+  return { female: /^(?:girl|woman|lady)$/.test(noun), adult: !/^(?:girl|boy)$/.test(noun) };
+}
+
+const THE_PERSON_PATTERN =
+  /\bthe\s+(?:[\p{L}-]+\s+){0,2}?(girl|boy|woman|lady|man|gentleman|child|kid|sister|brother|daughter|son|mother|mum|mom|father|dad|grandmother|grandma|grandfather|grandpa|aunt|uncle)(?![\p{L}])/giu;
+const FEMALE_NOUN = /^(?:girl|woman|lady|sister|daughter|mother|mum|mom|grandmother|grandma|aunt)$/;
+const EITHER_NOUN = /^(?:child|kid)$/;
+const CHILD_NOUN = /^(?:girl|boy|child|kid)$/;
+const ANY_AGE_NOUN = /^(?:sister|brother|daughter|son)$/;
+
+/**
+ * "The woman", "the little sister": this person, or the hero? Scenes call the
+ * hero "the boy", so "the …" was once never taken for anybody else — and a
+ * live book (2026-12-25) lost the sister from three pictures and the mother
+ * from two, with the hero drawn doing what they were doing. It is this person
+ * when the noun fits their description and cannot mean the hero. A noun that
+ * fits both ("the girl", two girls) proves nothing.
+ */
+function sceneSaysThe(person: NamedEntity, hero: ChapterResponse['hero'], scene: string): boolean {
+  const them = buildOf(person.visualDescription);
+  const lead = buildOf(hero.look);
+  if (!them || !lead) return false;
+  for (const match of scene.matchAll(THE_PERSON_PATTERN)) {
+    const noun = match[1].toLowerCase();
+    const fits = (who: Build) =>
+      (EITHER_NOUN.test(noun) || who.female === FEMALE_NOUN.test(noun)) &&
+      (ANY_AGE_NOUN.test(noun) || who.adult !== CHILD_NOUN.test(noun));
+    // A child hero is "the girl", never "the little sister" — unless the
+    // story's own name for them says so.
+    const sibling = /^(?:sister|brother)$/.test(noun) && !wholeWords([noun, `${noun}s`], 'i').test(hero.role);
+    if (fits(them) && (sibling || !fits(lead))) return true;
+  }
+  return false;
+}
+
 function hasSomebody(page: ChapterResponse['pages'][number], scene: string): boolean {
   return (
     page.heroInScene === true ||
@@ -140,7 +181,9 @@ export function normaliseChapter(
     // alone on a hill" — splicing her description in would draw her there.
     const present = (person: NamedEntity) =>
       wholeWords([person.name.trim()], 'i').test(cleaned) ||
-      (page.heroInScene ? OTHER_PERSON_PATTERN.test(cleaned) : hasSomebody(page, cleaned));
+      (page.heroInScene
+        ? OTHER_PERSON_PATTERN.test(cleaned) || sceneSaysThe(person, chapter.hero, cleaned)
+        : hasSomebody(page, cleaned));
     const kept = page.entityRefs.filter((name) => {
       const person = people.find((p) => p.name === name);
       if (!person || present(person)) return true;

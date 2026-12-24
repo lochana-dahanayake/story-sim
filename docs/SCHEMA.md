@@ -445,7 +445,11 @@ model. The validator keeps every rule as a backstop.
 description is attached when the page text names them and the scene shows
 somebody besides the hero, and removed — even if the model listed it — when the
 scene shows the hero alone. "Mia was gone" over "the boy stands alone on a
-hill" would otherwise have drawn Mia there.
+hill" would otherwise have drawn Mia there. "The woman" or "the little sister"
+counts as somebody besides the hero when it fits that person's description and
+cannot mean the hero; "the girl" with two girls in the book proves nothing.
+Reading every "the …" as the hero once took a sister and a mother out of five
+pictures in one book. Removals are listed in the route's log.
 
 - **Banned style vocabulary is stripped from `imagePrompt`**: `photorealistic`,
   `photo`, `3D render`, `octane`, `oil painting`, `anime`, `in the style of`.

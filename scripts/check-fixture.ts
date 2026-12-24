@@ -324,6 +324,46 @@ console.log(`  styleBible: ${styleBible.length}/${PROMPT_LIMITS.styleBible} char
   );
 }
 
+// ── "The woman" is not the hero ───────────────────────────────────────────
+{
+  // Scenes from a live book (2026-12-25) whose sister and mother were removed
+  // from the pictures they were in, because only "a woman" and "his sister"
+  // counted as somebody besides the hero.
+  const boy = 'A boy of eight, short straight brown hair, orange striped t-shirt and blue denim shorts';
+  const girl = 'A girl of nine, long red hair, a green coat and yellow boots';
+  const Clara = { name: 'Clara', type: 'person' as const, visualDescription: 'A girl of five, dark curly hair, wearing a bright pink dress and yellow socks.' };
+  const Mom = { name: 'Mom', type: 'person' as const, visualDescription: 'A woman of thirty-five, dark ponytail, green apron over a cream sweater.' };
+  const cases: [string, string, string, string[], string][] = [
+    [boy, 'Pip', "The little sister clamps both of her hands over her mouth while the boy talks to her in the sunny room.", ['Clara'], 'Clara'],
+    [boy, 'Pip', 'Under the warm tablecloth, the little sister holds the closed blue metal tin, staring at it.', ['Clara'], 'Clara'],
+    [boy, 'Pip', "The boy leaps across the kitchen, placing both of his hands over the woman's mouth.", ['Mom'], 'Mom'],
+    [boy, 'Pip', "The woman gently lowers the boy's hands, nodding toward the tin on the counter.", ['Clara', 'Mom'], 'Mom'],
+    [boy, 'Pip', 'The boy stands alone on a hill under a wide empty sky.', ['Clara', 'Mom'], ''],
+    [girl, 'Nell', 'The girl stands alone on a hill under a wide empty sky.', ['Clara', 'Mom'], ''],
+    [girl, 'Nell', 'The little sister holds the tin while the girl watches.', ['Clara'], 'Clara'],
+    [girl, 'the big sister', 'The big sister stands alone on a hill.', ['Clara'], ''],
+    [Mom.visualDescription, 'Rosa', 'The mother stands alone at the sink.', ['Mom'], ''],
+  ];
+  const wrong = cases.flatMap(([look, role, imagePrompt, entityRefs, want]) => {
+    const { chapter: out } = normaliseChapter(
+      {
+        ...chapter,
+        hero: { ...chapter.hero, look, role },
+        worldCanon: { ...chapter.worldCanon, namedEntities: [Clara, Mom] },
+        pages: chapter.pages.map((p, i) => (i === 0 ? { ...p, heroInScene: true, text: 'It was morning.', imagePrompt, entityRefs } : p)),
+      },
+      FIXTURE_RULE,
+    );
+    const got = out.pages[0].entityRefs.join();
+    return got === want ? [] : [`"${imagePrompt}" → [${got}], want [${want}]`];
+  });
+  expect(
+    wrong.length === 0,
+    '"The woman" and "the little sister" stay in the picture; the hero alone stays alone',
+    `Who "the …" means is wrong: ${wrong.join(' | ')}`,
+  );
+}
+
 // ── Arc tiling ────────────────────────────────────────────────────────────
 {
   const last = chapter.pages.length;

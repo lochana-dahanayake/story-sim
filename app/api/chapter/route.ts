@@ -331,6 +331,12 @@ async function buildPlates(
       priorCanon: input.worldCanon,
     });
     if (report.repairs.length > 0) console.info(`[chapter] repaired: ${report.repairs.join('; ')}`);
+    // Taking somebody out of a picture changes what is drawn, so it is on record.
+    if (report.droppedPeople.length > 0) {
+      console.info(
+        `[chapter] left out of pictures: ${report.droppedPeople.map((d) => `${d.name} (page ${d.pageIndex})`).join(', ')}`,
+      );
+    }
     const violations = validateChapter(chapter, {
       chapterNumber: input.chapterNumber,
       priorCanon: input.worldCanon,
